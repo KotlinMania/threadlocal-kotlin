@@ -3,11 +3,6 @@ import Threadlocal
 
 @Suite("Threadlocal Swift Export Tests")
 struct ThreadlocalExportTests {
-    @Test("Threadlocal Swift module imports cleanly")
-    func swiftModuleLoads() {
-        #expect(Bool(true))
-    }
-
     @Test("Cached thread-local constructors and exact iterator sizes")
     func cachedThreadLocalIterators() {
         let locals = [CachedThreadLocal(), CachedThreadLocal.Companion.shared.new(),
