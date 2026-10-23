@@ -26,11 +26,9 @@ performance:
 
 style:
   active: true
-  AbstractClassCanBeConcreteClass: { active: false }
-  AbstractClassCanBeInterface: { active: false }
-  MayBeConstant: { active: false }
   MagicNumber: { active: false }
-  NewLineAtEndOfFile: { active: true }
+  NewLineAtEndOfFile: { active: false }
+  MayBeConstant: { active: false }
   ReturnCount: { active: false }
   UnusedImport: { active: true }
   UnnecessaryInheritance: { active: true }
@@ -49,6 +47,8 @@ style:
   ModifierOrder: { active: false }
   UnusedPrivateProperty: { active: false }
   RedundantVisibilityModifier: { active: false }
+  AbstractClassCanBeInterface: { active: false }
+  AbstractClassCanBeConcreteClass: { active: false }
 
 complexity:
   active: true
@@ -78,7 +78,6 @@ empty-blocks:
 
 naming:
   active: true
-  MemberNameEqualsClassName: { active: false }
   TopLevelPropertyNaming: { active: false }
   FunctionNaming: { active: false }
   ClassNaming: { active: true }
@@ -88,6 +87,7 @@ naming:
   FunctionParameterNaming: { active: false }
   MatchingDeclarationName: { active: false }
   ObjectPropertyNaming: { active: false }
+  MemberNameEqualsClassName: { active: false }
 
 exceptions:
   active: true
