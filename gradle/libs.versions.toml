@@ -9,6 +9,7 @@ ktlint = "14.2.0"
 ktlintEngine = "1.8.0"
 kotlinxBenchmark = "0.5.0"
 atomicfu = "0.33.0"
+libcKotlin = "0.1.11"
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
@@ -25,12 +26,14 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "collectionsImmutable" }
 kotlinx-benchmark-runtime = { module = "org.jetbrains.kotlinx:kotlinx-benchmark-runtime", version.ref = "kotlinxBenchmark" }
 kotlinx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "atomicfu" }
+libc-kotlin = { module = "io.github.kotlinmania:libc-kotlin", version.ref = "libcKotlin" }
 
 [bundles]
 threadlocal-kotlin-commonMain = [
   "kotlinx-datetime",
   "collections-immutable",
   "kotlinx-atomicfu",
+  "libc-kotlin",
 ]
 threadlocal-kotlin-commonTest = [
   "kotlinx-coroutines-core",
