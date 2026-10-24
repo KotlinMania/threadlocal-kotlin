@@ -1,0 +1,113 @@
+#ifndef KM_ATOMIC_WRAPPER_H
+#define KM_ATOMIC_WRAPPER_H
+
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/*
+ * Atomic cell operations over C11 <stdatomic.h>, following the contract of
+ * Rust core sync/atomic.rs. One surface consumed by three channels: the
+ * Kotlin/Native cinterop definition, the JVM JNI shared library, and the
+ * Node N-API addon.
+ *
+ * Each cell is caller-allocated memory of exactly
+ * sizeof(km_atomic_<t>_t) bytes; km_atomic_<t>_size reports that size and
+ * km_atomic_<t>_init establishes the initial value. Allocation and release
+ * are the caller's, through the workspace libc port.
+ *
+ * The order parameters take the km_memory_order constants, whose values are
+ * the C11 memory_order values.
+ */
+
+typedef enum {
+    km_memory_order_relaxed = 0,
+    km_memory_order_consume = 1,
+    km_memory_order_acquire = 2,
+    km_memory_order_release = 3,
+    km_memory_order_acq_rel = 4,
+    km_memory_order_seq_cst = 5,
+} km_memory_order;
+
+/* The strongest ordering a failed compare-and-swap may use. */
+int km_failure_order(int order);
+
+/* Cross-thread and single-thread fences. */
+void km_atomic_thread_fence(int order);
+void km_atomic_signal_fence(int order);
+
+#define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                     \
+    typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                 \
+    size_t km_atomic_##suffix##_size(void);                                     \
+    void km_atomic_##suffix##_init(km_atomic_##suffix##_t* cell,                 \
+                                   ctype initial);                              \
+    ctype km_atomic_##suffix##_load(const km_atomic_##suffix##_t* cell,         \
+                                    int order);                                 \
+    void km_atomic_##suffix##_store(km_atomic_##suffix##_t* cell,               \
+                                    ctype value, int order);                   \
+    ctype km_atomic_##suffix##_swap(km_atomic_##suffix##_t* cell,               \
+                                    ctype value, int order);                    \
+    bool km_atomic_##suffix##_compare_exchange(                                 \
+        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,           \
+        int success, int failure, ctype* out_previous);                         \
+    bool km_atomic_##suffix##_compare_exchange_weak(                           \
+        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,           \
+        int success, int failure, ctype* out_previous);
+
+#define KM_ATOMIC_ARITH_DECL(suffix, op, ctype)                                 \
+    ctype km_atomic_##suffix##_fetch_##op(km_atomic_##suffix##_t* cell,        \
+                                          ctype operand, int order);
+
+#define KM_ATOMIC_INT_OPS_DECLS(suffix, ctype)                                 \
+    KM_ATOMIC_CORE_DECLS(suffix, ctype)                                        \
+    KM_ATOMIC_ARITH_DECL(suffix, add, ctype)                                   \
+    KM_ATOMIC_ARITH_DECL(suffix, sub, ctype)                                   \
+    KM_ATOMIC_ARITH_DECL(suffix, and, ctype)                                   \
+    KM_ATOMIC_ARITH_DECL(suffix, or, ctype)                                    \
+    KM_ATOMIC_ARITH_DECL(suffix, xor, ctype)                                   \
+    KM_ATOMIC_ARITH_DECL(suffix, nand, ctype)
+
+KM_ATOMIC_CORE_DECLS(bool, bool)
+KM_ATOMIC_ARITH_DECL(bool, and, bool)
+KM_ATOMIC_ARITH_DECL(bool, or, bool)
+KM_ATOMIC_ARITH_DECL(bool, xor, bool)
+KM_ATOMIC_ARITH_DECL(bool, nand, bool)
+
+KM_ATOMIC_INT_OPS_DECLS(i8, int8_t)
+KM_ATOMIC_INT_OPS_DECLS(u8, uint8_t)
+KM_ATOMIC_INT_OPS_DECLS(i16, int16_t)
+KM_ATOMIC_INT_OPS_DECLS(u16, uint16_t)
+KM_ATOMIC_INT_OPS_DECLS(i32, int32_t)
+KM_ATOMIC_INT_OPS_DECLS(u32, uint32_t)
+KM_ATOMIC_INT_OPS_DECLS(i64, int64_t)
+KM_ATOMIC_INT_OPS_DECLS(u64, uint64_t)
+KM_ATOMIC_INT_OPS_DECLS(isize, intptr_t)
+KM_ATOMIC_INT_OPS_DECLS(usize, uintptr_t)
+
+KM_ATOMIC_ARITH_DECL(i8, max, int8_t)
+KM_ATOMIC_ARITH_DECL(i8, min, int8_t)
+KM_ATOMIC_ARITH_DECL(i16, max, int16_t)
+KM_ATOMIC_ARITH_DECL(i16, min, int16_t)
+KM_ATOMIC_ARITH_DECL(i32, max, int32_t)
+KM_ATOMIC_ARITH_DECL(i32, min, int32_t)
+KM_ATOMIC_ARITH_DECL(i64, max, int64_t)
+KM_ATOMIC_ARITH_DECL(i64, min, int64_t)
+KM_ATOMIC_ARITH_DECL(isize, max, intptr_t)
+KM_ATOMIC_ARITH_DECL(isize, min, intptr_t)
+
+KM_ATOMIC_ARITH_DECL(u8, umax, uint8_t)
+KM_ATOMIC_ARITH_DECL(u8, umin, uint8_t)
+KM_ATOMIC_ARITH_DECL(u16, umax, uint16_t)
+KM_ATOMIC_ARITH_DECL(u16, umin, uint16_t)
+KM_ATOMIC_ARITH_DECL(u32, umax, uint32_t)
+KM_ATOMIC_ARITH_DECL(u32, umin, uint32_t)
+KM_ATOMIC_ARITH_DECL(u64, umax, uint64_t)
+KM_ATOMIC_ARITH_DECL(u64, umin, uint64_t)
+KM_ATOMIC_ARITH_DECL(usize, umax, uintptr_t)
+KM_ATOMIC_ARITH_DECL(usize, umin, uintptr_t)
+
+typedef void* km_atomic_ptr_value_t;
+KM_ATOMIC_CORE_DECLS(ptr, km_atomic_ptr_value_t)
+
+#endif
