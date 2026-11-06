@@ -1,0 +1,563 @@
+{
+  "schema_version": 4,
+  "kind": "compiler_work_metrics",
+  "crate_name": "threadlocal_unreachable",
+  "pid": 95462,
+  "shards": 6,
+  "oomir_construction": {
+    "functions": 138,
+    "ssa_functions": 0,
+    "basic_blocks": 270,
+    "instructions": 487,
+    "data_types": 276,
+    "data_type_methods": 142,
+    "statics": 0
+  },
+  "oomir_sealed": {
+    "functions": 138,
+    "ssa_functions": 138,
+    "basic_blocks": 270,
+    "instructions": 483,
+    "data_types": 276,
+    "data_type_methods": 142,
+    "statics": 0
+  },
+  "type_lowering_cache": {
+    "hits": 41,
+    "misses": 19
+  },
+  "selection": {
+    "methods": 138,
+    "ssa_instructions": 483,
+    "jvm_instructions": 1835,
+    "locals": 369,
+    "max_method_instructions": 653,
+    "max_method_locals": 12
+  },
+  "top_methods": [
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum::_readUnionStorage",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 132,
+      "jvm_instructions": 653,
+      "locals": 5,
+      "max_method_instructions": 653,
+      "max_method_locals": 5
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum::_fromUnionDiscriminant",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 130,
+      "jvm_instructions": 648,
+      "locals": 3,
+      "max_method_instructions": 648,
+      "max_method_locals": 3
+    },
+    {
+      "item": "org/rustlang/core/ExactTransmute_core_mem_alignment_Alignment_to_core_num_nonzero_NonZero_usize_54081b0f03::transmute",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 10,
+      "jvm_instructions": 27,
+      "locals": 5,
+      "max_method_instructions": 27,
+      "max_method_locals": 5
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment::as_usize$4ff0abbd50766497",
+      "shard": "jvm-class-1-d6f905ac",
+      "methods": 1,
+      "ssa_instructions": 7,
+      "jvm_instructions": 12,
+      "locals": 3,
+      "max_method_instructions": 12,
+      "max_method_locals": 3
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment::as_nonzero_usize$9ae830a309e775aa",
+      "shard": "jvm-class-2-d6f905ac",
+      "methods": 1,
+      "ssa_instructions": 4,
+      "jvm_instructions": 5,
+      "locals": 1,
+      "max_method_instructions": 5,
+      "max_method_locals": 1
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl26::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl54::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl45::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl33::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl22::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl42::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl21::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl15::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl10::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl34::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl13::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl41::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl47::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl29::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl39::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl60::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl57::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl63::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    },
+    {
+      "item": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl51::_writeUnionStorage$aaceffff6d41fcb5",
+      "shard": "canonical-types-1",
+      "methods": 1,
+      "ssa_instructions": 3,
+      "jvm_instructions": 6,
+      "locals": 4,
+      "max_method_instructions": 6,
+      "max_method_locals": 4
+    }
+  ],
+  "classfiles_by_origin": [
+    {
+      "origin": "runtime",
+      "attempts": 2,
+      "attempted_bytes": 3985,
+      "emitted_variants": 2,
+      "emitted_bytes": 3985,
+      "exact_duplicates": 0,
+      "exact_duplicate_bytes": 0,
+      "name_collisions": 0
+    },
+    {
+      "origin": "module",
+      "attempts": 7,
+      "attempted_bytes": 4849,
+      "emitted_variants": 7,
+      "emitted_bytes": 4849,
+      "exact_duplicates": 0,
+      "exact_duplicate_bytes": 0,
+      "name_collisions": 1
+    },
+    {
+      "origin": "data_type_class",
+      "attempts": 68,
+      "attempted_bytes": 73100,
+      "emitted_variants": 68,
+      "emitted_bytes": 73100,
+      "exact_duplicates": 0,
+      "exact_duplicate_bytes": 0,
+      "name_collisions": 0
+    },
+    {
+      "origin": "data_type_interface",
+      "attempts": 3,
+      "attempted_bytes": 14790,
+      "emitted_variants": 3,
+      "emitted_bytes": 14790,
+      "exact_duplicates": 0,
+      "exact_duplicate_bytes": 0,
+      "name_collisions": 0
+    }
+  ],
+  "repeated_data_types": [
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl26",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl54",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl45",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl33",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl42",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl22",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl21",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl15",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl10",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl34",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl13",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl41",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl47",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl29",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl39",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl60",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl57",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl63",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl51",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl8",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl23",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum$_Align1Shl61",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/Alignment",
+      "shards": 4
+    },
+    {
+      "data_type": "org/rustlang/core/mem/alignment/AlignmentEnum",
+      "shards": 4
+    }
+  ],
+  "top_classfile_amplification": [
+    {
+      "class": "org/rustlang/core/mem/alignment",
+      "attempts": 2,
+      "attempted_bytes": 1446,
+      "emitted_variants": 2,
+      "exact_duplicates": 0
+    }
+  ],
+  "largest_shards": [
+    {
+      "shard": "canonical-types-1",
+      "construction": {
+        "functions": 131,
+        "ssa_functions": 0,
+        "basic_blocks": 261,
+        "instructions": 462,
+        "data_types": 67,
+        "data_type_methods": 137,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 131,
+        "ssa_functions": 131,
+        "basic_blocks": 261,
+        "instructions": 464,
+        "data_types": 67,
+        "data_type_methods": 137,
+        "statics": 0
+      }
+    },
+    {
+      "shard": "java-exports",
+      "construction": {
+        "functions": 5,
+        "ssa_functions": 0,
+        "basic_blocks": 5,
+        "instructions": 13,
+        "data_types": 68,
+        "data_type_methods": 0,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 5,
+        "ssa_functions": 5,
+        "basic_blocks": 5,
+        "instructions": 8,
+        "data_types": 68,
+        "data_type_methods": 0,
+        "statics": 0
+      }
+    },
+    {
+      "shard": "jvm-class-1-d6f905ac",
+      "construction": {
+        "functions": 1,
+        "ssa_functions": 0,
+        "basic_blocks": 3,
+        "instructions": 7,
+        "data_types": 68,
+        "data_type_methods": 0,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 1,
+        "ssa_functions": 1,
+        "basic_blocks": 3,
+        "instructions": 7,
+        "data_types": 68,
+        "data_type_methods": 0,
+        "statics": 0
+      }
+    },
+    {
+      "shard": "jvm-class-2-d6f905ac",
+      "construction": {
+        "functions": 1,
+        "ssa_functions": 0,
+        "basic_blocks": 1,
+        "instructions": 5,
+        "data_types": 69,
+        "data_type_methods": 0,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 1,
+        "ssa_functions": 1,
+        "basic_blocks": 1,
+        "instructions": 4,
+        "data_types": 69,
+        "data_type_methods": 0,
+        "statics": 0
+      }
+    },
+    {
+      "shard": "canonical-types-2",
+      "construction": {
+        "functions": 0,
+        "ssa_functions": 0,
+        "basic_blocks": 0,
+        "instructions": 0,
+        "data_types": 2,
+        "data_type_methods": 1,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 0,
+        "ssa_functions": 0,
+        "basic_blocks": 0,
+        "instructions": 0,
+        "data_types": 2,
+        "data_type_methods": 1,
+        "statics": 0
+      }
+    },
+    {
+      "shard": "canonical-types-0",
+      "construction": {
+        "functions": 0,
+        "ssa_functions": 0,
+        "basic_blocks": 0,
+        "instructions": 0,
+        "data_types": 2,
+        "data_type_methods": 4,
+        "statics": 0
+      },
+      "sealed": {
+        "functions": 0,
+        "ssa_functions": 0,
+        "basic_blocks": 0,
+        "instructions": 0,
+        "data_types": 2,
+        "data_type_methods": 4,
+        "statics": 0
+      }
+    }
+  ],
+  "generated_functions_by_kind": {
+    "_fromUnionDiscriminant": 1,
+    "_readUnionStorage": 1,
+    "_rust_drop_fields": 64,
+    "_writeUnionStorage": 64,
+    "transmute": 1
+  }
+}

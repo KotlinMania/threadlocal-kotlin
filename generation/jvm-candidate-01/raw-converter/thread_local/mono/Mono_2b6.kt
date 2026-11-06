@@ -1,0 +1,19 @@
+package thread_local.mono
+
+object Mono_2b6 {
+    fun `size_hint$2b642d6f7b847324$relative`(var0: org.rustlang.runtime.Pointer, var1: kotlin.Long, var3: kotlin.Long): Tuple_u64_org_rustlang_core_option_Option_usize {
+        var var0: org.rustlang.runtime.Pointer = var0
+        var0 = org.rustlang.runtime.Pointer.materializeRelative(var0, var1, var3)
+        val var5: org.rustlang.runtime.Pointer? = var0.projectStructField("thread_local/Iter_i32", "raw", 8L, 32L, "thread_local/PointerCodec_thread_local_RawIter_32bytes_f90e0c2aa6")
+        var0 = var0
+        val var6: String = "thread_local/Iter_i32"
+        var var10: thread_local.Iter_i32 = var0.getObjectAs(var6) as thread_local.Iter_i32
+        var10 = var10
+        val var12: org.rustlang.runtime.Pointer? = org.rustlang.runtime.Pointer.materializeRelative(var10.thread_local, var10.`thread_local$rcj$elementOffset`, var10.`thread_local$rcj$byteOffset`)
+        return thread_local.mono.Mono_356.`size_hint$35660d1c100e3ec9`(var5, var12)
+    }
+    
+    fun `size_hint$2b642d6f7b847324`(var0: org.rustlang.runtime.Pointer): Tuple_u64_org_rustlang_core_option_Option_usize {
+        return thread_local.mono.Mono_2b6.`size_hint$2b642d6f7b847324$relative`(var0, 0L, 0L)
+    }
+}

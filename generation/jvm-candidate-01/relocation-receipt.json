@@ -1,0 +1,18 @@
+{
+  "utc": "2026-10-24T06:55:39.203703+00:00",
+  "source": "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01",
+  "destination": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/tmp/jvm-transpiled-candidate-01",
+  "operation": "os.rename within same volume; no overwrite",
+  "original_file_count": 2588,
+  "original_files_byte_identical_after_rename": true,
+  "candidate_files_verified": 126,
+  "raw_outputs_verified": 126,
+  "head": "feb9785eff699e95301b7d25c2318f6d4e776bb1",
+  "git_status_unchanged": true,
+  "git_status": "## repair/reported-ci-20261011...origin/repair/reported-ci-20261011 [ahead 4]\nAD src/commonMain/kotlin/io/github/kotlinmania/threadlocal/atomics/KMAtomicPtr.kt\n",
+  "compiler_commands": [],
+  "tests": [],
+  "active_source_writes": [],
+  "original_diffs_preserved": true,
+  "updated_diffs": "relocated-diffs/"
+}

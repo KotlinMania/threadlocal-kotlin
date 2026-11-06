@@ -1,0 +1,12 @@
+{
+  "command": [
+    "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home/bin/javap",
+    "-classpath",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/original_unreachable_rmeta/bundle-only.jar",
+    "-p",
+    "threadlocal_unreachable.UncheckedOptionExt",
+    "threadlocal_unreachable.UncheckedResultExt"
+  ],
+  "exit_code": 0,
+  "operation": "Classfile inspection only; no generated program run"
+}

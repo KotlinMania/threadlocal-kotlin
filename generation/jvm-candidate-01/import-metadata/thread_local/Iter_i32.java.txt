@@ -1,0 +1,5 @@
+org.rustlang.core.Tuple_u64_org_rustlang_core_option_Option_usize
+org.rustlang.core.iter.adapters.copied.Copied_thread_local_Iter_i32
+org.rustlang.core.iter.traits.iterator._rj_c_4974657261746f72
+org.rustlang.core.option.Option_Refi32
+org.rustlang.runtime.RustCopy

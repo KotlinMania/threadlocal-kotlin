@@ -1,0 +1,193 @@
+--- /Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt	2026-10-04 22:27:29
++++ /Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/cached/CachedIntoIter_i32.kt	2026-10-23 23:50:08
+@@ -1,122 +1,76 @@
+-// port-lint: source cached.rs
+-package io.github.kotlinmania.threadlocal
++package thread_local.cached
+ 
+-/**
+- * Wrapper around [ThreadLocal].
+- *
+- * This used to add a fast path for a single thread, however that has
+- * been obsoleted by performance improvements to [ThreadLocal] itself.
+- *
+- * Deprecated since the upstream 1.1.0 release. Use [ThreadLocal] instead.
+- */
+-public class CachedThreadLocal<T : Any> {
+-    private val inner: ThreadLocal<T> = ThreadLocal()
++import org.rustlang.alloc.vec.Vec_i32_alloc_alloc_Global
++ import org.rustlang.core.Tuple_u64_org_rustlang_core_option_Option_usize
++ import org.rustlang.core.iter.traits.collect.IntoIterator
++ import org.rustlang.core.iter.traits.iterator._rj_c_4974657261746f72
++ import org.rustlang.core.option.Option_i32
++ import org.rustlang.runtime.RustCopy
++ import org.rustlang.runtime.RustDrop
++ 
+ 
+-    /** Creates a new empty [CachedThreadLocal]. */
+-    public constructor()
+-
+-    public companion object {
+-        /** Creates a new empty [CachedThreadLocal]. */
+-        public fun <T : Any> new(): CachedThreadLocal<T> = CachedThreadLocal()
+-
+-        /** Creates a new empty [CachedThreadLocal]. */
+-        public fun <T : Any> default(): CachedThreadLocal<T> = new()
++class CachedIntoIter_i32 (var1: thread_local.IntoIter_i32) : RustDrop, IntoIterator, _rj_c_4974657261746f72, RustCopy {
++    var inner: thread_local.IntoIter_i32
++    
++    init {
++        this.inner = var1
+     }
+-
+-    /** Returns the element for the current thread, if it exists. */
+-    public fun get(): T? = inner.get()
+-
+-    /**
+-     * Returns the element for the current thread, or creates it if it
+-     * doesn't exist.
+-     */
+-    public fun getOr(create: ValueFactory<T>): T = inner.getOr(create)
+-
+-    /**
+-     * Returns the element for the current thread, or creates it if it
+-     * doesn't exist. If [create] fails, that error is returned and no
+-     * element is added.
+-     */
+-    public fun getOrTry(create: TryFactory<T>): TryResult<T> = inner.getOrTry(create)
+-
+-    /**
+-     * Returns a mutable iterator over the local values of all threads.
+-     *
+-     * Callers must ensure no other threads access their associated
+-     * values during iteration; Kotlin cannot enforce an exclusive borrow.
+-     */
+-    public fun iterMut(): CachedIterMut<T> = CachedIterMut(IterMut(inner))
+-
+-    /** Returns a mutable iterator over the local values of all threads. */
+-    public operator fun iterator(): CachedIterMut<T> = iterMut()
+-
+-    /**
+-     * Removes all thread-specific values from the [CachedThreadLocal],
+-     * effectively resetting it to its original state.
+-     *
+-     * Callers must ensure no other threads access their associated
+-     * values while clearing; Kotlin cannot enforce an exclusive borrow.
+-     */
+-    public fun clear() {
+-        inner.clear()
++    
++    @Override override fun rustCopy(): Object {
++        return thread_local.cached.CachedIntoIter_i32(org.rustlang.runtime.Pointer.copyManagedValue(this.inner) as thread_local.IntoIter_i32?)
+     }
+-
+-    /** Detaches all values into an iterator and leaves this container empty. */
+-    public fun intoIter(): CachedIntoIter<T> = CachedIntoIter(IntoIter(inner))
+-
+-    /**
+-     * Returns the element for the current thread, or creates a default
+-     * one if it doesn't exist.
+-     */
+-    public fun getOrDefault(default: ValueFactory<T>): T = getOr(default)
+-
+-    override fun toString(): String = "ThreadLocal { local_data: ${get()} }"
+-}
+-
+-/** Exact lower and upper bounds on the number of remaining iterator elements. */
+-public class CachedIteratorSizeHint internal constructor(
+-    public val lower: Int,
+-    public val upper: Int,
+-)
+-
+-/** Mutable iterator over the contents of a [CachedThreadLocal]. */
+-public class CachedIterMut<T : Any> internal constructor(
+-    private val inner: IterMut<T>,
+-) : Iterator<T> {
+-    override fun hasNext(): Boolean = inner.hasNext()
+-
+-    override fun next(): T {
+-        if (!hasNext()) throw NoSuchElementException()
+-        return inner.next()
++    
++    @Override override fun size_hint(): Tuple_u64_org_rustlang_core_option_Option_usize {
++        return thread_local.mono.Mono_011.`size_hint$01110f0f45978904$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 544, "thread_local/cached/PointerCodec_thread_local_cached_CachedIntoIter_of_i32_544bytes_64982065d1", 8), 0L, 0L
++        )
+     }
+-
+-    /** Returns exact lower and upper bounds on the remaining element count. */
+-    public fun sizeHint(): CachedIteratorSizeHint {
+-        val remaining = len()
+-        return CachedIteratorSizeHint(remaining, remaining)
++    
++    @Override override fun rustDrop() {
++        val var5: thread_local.ThreadLocal_i32? = this.inner.thread_local
++        val var1: String = "thread_local/ThreadLocal_i32"
++        val var2: String = "drop"
++        val var3: String = "(Lthread_local/ThreadLocal_i32;)V"
++        val var4: String = "_rust_drop_fields"
++        org.rustlang.runtime.Pointer.dropAdtWithCleanup(var5, var1, var2, var3, var4)
+     }
+-
+-    /** Returns the exact number of remaining elements. */
+-    public fun len(): Int = inner.sizeHint().first
+-}
+-
+-/** An iterator that moves out of a [CachedThreadLocal]. */
+-public class CachedIntoIter<T : Any> internal constructor(
+-    private val inner: IntoIter<T>,
+-) : Iterator<T> {
+-    override fun hasNext(): Boolean = inner.hasNext()
+-
+-    override fun next(): T {
+-        if (!hasNext()) throw NoSuchElementException()
+-        return inner.next()
++    
++    fun `collect$b635ce6b4b4f1722`(): Vec_i32_alloc_alloc_Global? {
++        return org.rustlang.core.mono.Mono_6a7.`collect$6a74964b8618f4d1`(this)
+     }
+-
+-    /** Returns exact lower and upper bounds on the remaining element count. */
+-    public fun sizeHint(): CachedIteratorSizeHint {
+-        val remaining = len()
+-        return CachedIteratorSizeHint(remaining, remaining)
++    
++    fun next(): Option_i32? {
++        return thread_local.mono.Mono_e69.`next$e69969933e54fd94$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 544, "thread_local/cached/PointerCodec_thread_local_cached_CachedIntoIter_of_i32_544bytes_64982065d1", 8), 0L, 0L
++        )
+     }
+-
+-    /** Returns the exact number of remaining elements. */
+-    public fun len(): Int = inner.sizeHint().first
+-}
++    
++    fun into_iter(): thread_local.cached.CachedIntoIter_i32 {
++        return org.rustlang.core.mono.Mono_4fb.`into_iter$4fb17baa2a716e0e`(this)
++    }
++    
++    fun eq(var1: thread_local.cached.CachedIntoIter_i32): kotlin.Boolean {
++        return this.inner.eq(var1.inner)
++    }
++    companion object {
++        fun size_hint(var0: thread_local.cached.CachedIntoIter_i32): Tuple_u64_org_rustlang_core_option_Option_usize {
++            return var0.size_hint()
++        }
++        
++        fun rustDrop(var0: thread_local.cached.CachedIntoIter_i32) {
++            var0.rustDrop()
++        }
++        
++        fun `collect$b635ce6b4b4f1722`(var0: thread_local.cached.CachedIntoIter_i32): Vec_i32_alloc_alloc_Global? {
++            return var0.`collect$b635ce6b4b4f1722`()
++        }
++        
++        fun next(var0: thread_local.cached.CachedIntoIter_i32): Option_i32? {
++            return var0.next()
++        }
++        
++        fun into_iter(var0: thread_local.cached.CachedIntoIter_i32): thread_local.cached.CachedIntoIter_i32 {
++            return var0.into_iter()
++        }
++        
++    }}

@@ -1,0 +1,3 @@
+org.rustlang.runtime.FnPtr_Pointer_to_void
+org.rustlang.runtime.RustCopy
+org.rustlang.runtime.StaticFunctionPointer

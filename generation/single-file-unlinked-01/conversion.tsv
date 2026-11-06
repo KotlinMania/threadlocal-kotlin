@@ -1,0 +1,3 @@
+status	java	kotlin	psi_syntax_errors	kotlin_characters
+converted	threadlocal_unreachable/UncheckedOptionExt.java	threadlocal_unreachable/UncheckedOptionExt.kt	0	98
+converted	threadlocal_unreachable/UncheckedResultExt.java	threadlocal_unreachable/UncheckedResultExt.kt	0	63

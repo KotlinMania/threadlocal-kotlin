@@ -1,0 +1,733 @@
+--- /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt	2026-10-23 23:13:59
++++ /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/ThreadLocal_i32.kt	2026-10-23 23:50:07
+@@ -1,445 +1,306 @@
+-/**
+- * Per-object thread-local storage.
+- *
+- * This module provides the [ThreadLocal] type which allows a separate
+- * copy of an object to be used for each thread. This allows for
+- * per-object thread-local storage, unlike Kotlin's `@ThreadLocal`
+- * annotation which only allows static thread-local storage.
+- *
+- * Per-thread objects are not destroyed when a thread exits. Instead,
+- * objects are only destroyed when the [ThreadLocal] containing them
+- * is itself dropped (cleared).
+- *
+- * You can also iterate over the thread-local values of all threads in
+- * a [ThreadLocal] object using [ThreadLocal.iter] and friends. Since
+- * Kotlin is GC-managed, iteration over a live [ThreadLocal] returns
+- * read-only references; the consuming variant ([ThreadLocal.intoIter])
+- * removes entries from the [ThreadLocal] as it yields them.
+- *
+- * Note that since thread IDs are recycled when a thread exits, it is
+- * possible for one thread to retrieve the object of another thread.
+- * Since this can only occur after a thread has exited this does not
+- * lead to any race conditions.
+- *
+- * # Examples
+- *
+- * Basic usage of [ThreadLocal]:
+- *
+- * ```
+- * val local: ThreadLocal<Int> = ThreadLocal()
+- * assertEquals(null, local.get())
+- * assertEquals(5, local.getOr { 5 })
+- * assertEquals(5, local.get())
+- * ```
+- */
+-package io.github.kotlinmania.threadlocal
++package thread_local
+ 
+-import io.github.kotlinmania.threadlocal.internal.currentThread
+-import kotlinx.atomicfu.AtomicBoolean
+-import kotlinx.atomicfu.AtomicInt
+-import kotlinx.atomicfu.AtomicRef
+-import kotlinx.atomicfu.atomic
++import org.rustlang.core.iter.traits.collect.IntoIterator
++ import org.rustlang.core.ops.drop.Drop
++ import org.rustlang.core.option.Option_Refi32
++ import org.rustlang.core.result.Result_Refi32_RefStr
++ import org.rustlang.core.result.Result_Refi32_Unit
++ import org.rustlang.core.result.Result_Unit_core_fmt_Error
++ import org.rustlang.core.sync.atomic.Atomic_MutPtrthread_local_Entry_i32
++ import org.rustlang.core.sync.atomic.Atomic_usize
++ import org.rustlang.runtime.RustCopy
++ import org.rustlang.runtime.RustDrop
++ import threadlocal_jvm_probe.Closure_0528cb93781be652
++ import threadlocal_jvm_probe.Closure_0f8c1a2c99f24853
++ import threadlocal_jvm_probe.Closure_6d2b31d95fe29559
++ import threadlocal_jvm_probe.Closure_a93d91db702c4b91
++ import threadlocal_jvm_probe.Closure_d77686d0d7cb6b69
++ import threadlocal_jvm_probe.Closure_f2877ad9a9eebfa3
++ import threadlocal_jvm_probe.Closure_fac561dba6447bf5
++ 
+ 
+-/**
+- * Factory function that creates a value of type [T].
+- *
+- * Single-abstract-method interface that stands in for `() -> T` function type.
+- * Named so Swift Export can bridge a nominal symbol instead of an erased `Function0<T>`.
+- */
+-public fun interface ValueFactory<T> {
+-    fun create(): T
+-}
+-
+-/**
+- * Factory function that attempts to create a value of type [T], returning
+- * a [TryResult] indicating success or failure.
+- *
+- * Single-abstract-method interface that stands in for `() -> TryResult<T>` function type.
+- * Named so Swift Export can bridge a nominal symbol instead of an erased `Function0<TryResult<T>>`.
+- */
+-public fun interface TryFactory<T> {
+-    fun tryCreate(): TryResult<T>
+-}
+-
+-/**
+- * Result of an operation that may succeed with a value or fail with an error message.
+- *
+- * Flat-class shape (rather than sealed Ok / Err variants) — the Kotlin Swift Export
+- * plugin emits Swift bindings that allow consumers to branch on
+- * sealed subclasses. A flat class with [isSuccess] / [isFailure] predicates and
+- * nullable [value] / [errorMessage] accessors bridges cleanly to Swift, where the
+- * consumer uses `if result.isSuccess() { result.value?.use() }`.
+- *
+- * The class invariant — exactly one of [value] / [errorMessage] is non-null — is
+- * enforced at construction by [init]. That makes the otherwise unreachable branch
+- * in [getOrThrow] expressible without `!!`.
+- */
+-public class TryResult<T>(
+-    val value: T?,
+-    val errorMessage: String?,
+-) {
++class ThreadLocal_i32 (var1: Array<Atomic_MutPtrthread_local_Entry_i32?>?, var2: Atomic_usize) : RustDrop, org.rustlang.core.fmt.Debug, Drop, IntoIterator, RustCopy {
++    var buckets: Array<Atomic_MutPtrthread_local_Entry_i32?>?
++    var values: Atomic_usize
++    
+     init {
+-        require((value == null) != (errorMessage == null)) {
+-            "TryResult must carry exactly one of value or errorMessage (got value=$value, errorMessage=$errorMessage)"
+-        }
++        this.buckets = var1
++        this.values = var2
+     }
+-
+-    /**
+-     * Returns the success value or throws an exception with the error message.
+-     */
+-    public fun getOrThrow(): T =
+-        when {
+-            value != null -> value
+-            errorMessage != null -> throw IllegalStateException(errorMessage)
+-            else -> error("TryResult class invariant violated: both value and errorMessage are null")
+-        }
+-
+-    /**
+-     * Returns the success value or null if this is a failure.
+-     */
+-    public fun getOrNull(): T? = value
+-
+-    /**
+-     * Returns true if this result is a success.
+-     */
+-    public fun isSuccess(): Boolean = value != null
+-
+-    /**
+-     * Returns true if this result is a failure.
+-     */
+-    public fun isFailure(): Boolean = errorMessage != null
+-
+-    /**
+-     * Maps the success value using [transform], leaving failures unchanged.
+-     */
+-    internal fun <R> map(transform: (T) -> R): TryResult<R> =
+-        when {
+-            value != null -> TryResult(transform(value), null)
+-            errorMessage != null -> TryResult(null, errorMessage)
+-            else -> error("TryResult class invariant violated: both value and errorMessage are null")
+-        }
+-}
+-
+-internal class Entry<T : Any> {
+-    val present: AtomicBoolean = atomic(false)
+-    val value: AtomicRef<T?> = atomic(null)
+-
+-    internal fun drop() {
+-        if (present.value) {
+-            present.value = false
+-            val v = value.value
+-            value.value = null
+-            if (v is AutoCloseable) {
+-                v.close()
+-            }
+-        }
++    
++    @Override override fun rustCopy(): Object {
++        return thread_local.ThreadLocal_i32(
++        org.rustlang.runtime.Pointer.copyManagedValue(this.buckets) as Array<Atomic_MutPtrthread_local_Entry_i32?>?, org.rustlang.runtime.Pointer.copyManagedValue(this.values) as Atomic_usize?
++        )
+     }
+-}
+-
+-internal class AtomicBucket<T> {
+-    val ref: AtomicRef<T?> = atomic(null)
+-}
+-
+-/**
+- * Thread-local variable wrapper. See the module-level documentation
+- * for details.
+- */
+-public class ThreadLocal<T : Any> {
+-    /**
+-     * The buckets in the thread local. The nth bucket contains `2^n`
+-     * elements. Each bucket is lazily allocated.
+-     */
+-    internal val buckets: Array<AtomicBucket<Array<Entry<T>>?>> = Array(BUCKETS) { AtomicBucket() }
+-
+-    /**
+-     * The number of values in the thread local. This can be less than
+-     * the real number of values, but is never more.
+-     */
+-    internal val values: AtomicInt = atomic(0)
+-
+-    /** Creates a new empty [ThreadLocal]. */
+-    public constructor()
+-
+-    /**
+-     * Creates a new [ThreadLocal] with an initial capacity. If less
+-     * than the capacity threads access the thread local it will never
+-     * reallocate. The capacity may be rounded up to the nearest power
+-     * of two.
+-     */
+-    public constructor(capacity: Int) {
+-        val allocatedBuckets = POINTER_WIDTH - capacity.countLeadingZeroBits()
+-        for (i in 0 until allocatedBuckets) {
+-            buckets[i].ref.value = allocateBucket(1 shl i)
+-        }
++    
++    fun `get_or_try$8923577d3206467c`(var1: thread_local.Closure_442c63082686f80c?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_1f1.`get_or_try$1f1debabe7d5a5cb$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    /** Returns the element for the current thread, if it exists. */
+-    public fun get(): T? = getInner(currentThread())
+-
+-    /**
+-     * Returns the element for the current thread, or creates it if it
+-     * doesn't exist.
+-     */
+-    public fun getOr(create: ValueFactory<T>): T {
+-        val thread = currentThread()
+-        val existing = getInner(thread)
+-        if (existing != null) return existing
+-        return insert(thread, create.create())
++    
++    fun `get_or$5ecb4d85cd350902`(var1: Closure_a93d91db702c4b91?): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_0dc.`get_or$0dcd205b05ae8334$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    /**
+-     * Returns the element for the current thread, or creates it if it
+-     * doesn't exist. If [create] fails, that error is returned and no
+-     * element is added.
+-     */
+-    public fun getOrTry(create: TryFactory<T>): TryResult<T> {
+-        val thread = currentThread()
+-        val existing = getInner(thread)
+-        if (existing != null) return TryResult(existing, null)
+-        return create.tryCreate().map { data -> insert(thread, data) }
++    
++    @Override override fun rustDrop() {
++        val var1: String = "thread_local/ThreadLocal_i32"
++        val var2: String = "drop"
++        val var3: String = "(Lthread_local/ThreadLocal_i32;)V"
++        val var4: String = "_rust_drop_fields"
++        org.rustlang.runtime.Pointer.dropAdtWithCleanup(this, var1, var2, var3, var4)
+     }
+-
+-    private fun getInner(thread: Thread): T? {
+-        val bucket = buckets[thread.bucket].ref.value ?: return null
+-        val entry = bucket[thread.index]
+-        return if (entry.present.value) entry.value.value else null
++    
++    fun `get_or_try$06066371e6cb58a3`(var1: thread_local.Closure_b3ae6de6e859fd10?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_c9a.`get_or_try$c9a58c29864aa788$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    internal fun insert(thread: Thread, data: T): T {
+-        val bucketAtomic = buckets[thread.bucket].ref
+-        var bucketArr = bucketAtomic.value
+-
+-        // If the bucket doesn't already exist, we need to allocate it.
+-        if (bucketArr == null) {
+-            val newBucket = allocateBucket<T>(thread.bucketSize)
+-            bucketArr =
+-                if (bucketAtomic.compareAndSet(null, newBucket)) {
+-                    newBucket
+-                } else {
+-                    // If the bucket value changed (from null), that means
+-                    // another thread stored a new bucket before we could,
+-                    // and we can drop our bucket and use that one instead.
+-                    bucketAtomic.value!!
+-                }
+-        }
+-
+-        // Insert the new element into the bucket.
+-        val entry = bucketArr[thread.index]
+-        entry.value.value = data
+-        entry.present.value = true
+-
+-        values.incrementAndGet()
+-
+-        return data
++    
++    fun `get_or_try$a90f371fe1e7fe37`(var1: thread_local.Closure_a7ee33d39c48864b?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_ded.`get_or_try$ded45a1603b24ff0$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    /**
+-     * Returns the element for the current thread, or creates a default
+-     * one if it doesn't exist.
+-     *
+-     * Rust's signature requires `T: Default` and calls `Default::default`
+-     * to construct the missing value. Kotlin has no `Default` marker
+-     * trait, so the caller supplies the default factory; semantically
+-     * this is identical to [getOr] and exists for upstream API parity.
+-     */
+-    public fun getOrDefault(default: ValueFactory<T>): T = getOr(default)
+-
+-    /**
+-     * Returns an iterator over the local values of all threads in
+-     * unspecified order.
+-     */
+-    public fun iter(): Iterator<T> = Iter(this)
+-
+-    /**
+-     * Returns a mutable iterator over the local values of all threads
+-     * in unspecified order. Since Kotlin's reference types are
+-     * inherently mutable, this is equivalent to [iter] and is
+-     * provided for API symmetry with the upstream Rust crate.
+-     */
+-    public fun iterMut(): Iterator<T> = IterMut(this)
+-
+-    /**
+-     * Returns an iterator that drains the local values of all threads
+-     * in unspecified order. Rust moves the [ThreadLocal] into its
+-     * `IntoIter`; Kotlin has no move, so this method detaches the
+-     * buckets immediately and leaves this [ThreadLocal] empty.
+-     */
+-    public fun intoIter(): Iterator<T> = IntoIter(this)
+-
+-    /**
+-     * Drops all stored thread-local values across all allocated buckets.
+-     * Parallels Rust `Drop for ThreadLocal<T>`.
+-     */
+-    public fun drop() {
+-        for (i in 0 until BUCKETS) {
+-            val bucket = buckets[i].ref.value ?: continue
+-            val thisBucketSize = 1 shl i
+-            deallocateBucket(bucket, thisBucketSize)
+-            buckets[i].ref.value = null
+-        }
++    
++    fun `get_or_try$57feeec52f63f817`(var1: Closure_d77686d0d7cb6b69?): Result_Refi32_RefStr? {
++        return thread_local.mono.Mono_aef.`get_or_try$aefaf6f76488cac5$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    /**
+-     * Removes all thread-specific values from the [ThreadLocal],
+-     * effectively resetting it to its original state.
+-     */
+-    public fun clear() {
+-        drop()
+-        values.value = 0
+-    }
+-
+-    override fun toString(): String = "ThreadLocal { local_data: ${get()} }"
+-
+-    public companion object {
+-        /** Creates a new empty [ThreadLocal]. */
+-        public fun <T : Any> new(): ThreadLocal<T> = ThreadLocal()
+-
+-        /** Creates a new empty [ThreadLocal]. */
+-        public fun <T : Any> default(): ThreadLocal<T> = new()
+-
+-        /**
+-         * Creates a new [ThreadLocal] with an initial capacity. If
+-         * less than the capacity threads access the thread local it
+-         * will never reallocate. The capacity may be rounded up to
+-         * the nearest power of two.
+-         *
+-         * Note: This method is internal because Swift Export cannot
+-         * infer the generic type parameter. Swift consumers should use
+-         * the `ThreadLocal(capacity: Int32)` constructor directly.
+-         */
+-        internal fun <T : Any> withCapacity(capacity: Int): ThreadLocal<T> = ThreadLocal(capacity)
++    
++    fun iter(): thread_local.Iter_i32 {
++        return thread_local.mono.Mono_3fa.`iter$3fa1352d063bdd82$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
+     }
+-}
+-
+-/**
+- * Allocate a bucket of the given size. Each entry starts with
+- * `present = false` and a null value slot.
+- */
+-private fun <T : Any> allocateBucket(size: Int): Array<Entry<T>> =
+-    Array(size) { Entry() }
+-
+-/**
+- * Deallocates a bucket of the given size. In Kotlin, clearing entries
+- * allows GC to reclaim references and invokes [Entry.drop].
+- */
+-internal fun <T : Any> deallocateBucket(bucket: Array<Entry<T>>, size: Int) {
+-    for (i in 0 until size.coerceAtMost(bucket.size)) {
+-        bucket[i].drop()
++    
++    fun `get_or$aa155c6e54964ae1`(var1: Closure_f2877ad9a9eebfa3?): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_358.`get_or$358333352c4ac464$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-}
+-
+-/** Iterator over the contents of a [ThreadLocal]. */
+-internal class Iter<T : Any> internal constructor(
+-    private val threadLocal: ThreadLocal<T>,
+-) : Iterator<T> {
+-    private val raw: RawIter = RawIter.new()
+-
+-    override fun hasNext(): Boolean = raw.hasNext(threadLocal)
+-
+-    override fun next(): T = raw.next(threadLocal) ?: throw NoSuchElementException()
+-
+-    public fun sizeHint(): Pair<Int, Int?> = raw.sizeHint(threadLocal)
+-
+-    override fun toString(): String =
+-        "Iter(threadLocal=$threadLocal, raw=$raw)"
+-}
+-
+-/** Mutable iterator over the contents of a [ThreadLocal]. */
+-internal class IterMut<T : Any> internal constructor(
+-    private val threadLocal: ThreadLocal<T>,
+-) : Iterator<T> {
+-    private val raw: RawIter = RawIter.new()
+-    private var pending: T? = null
+-
+-    override fun hasNext(): Boolean {
+-        if (pending != null) return true
+-        val entry = raw.nextMut(threadLocal) ?: return false
+-        pending = entry.value.value
+-        return true
++    
++    fun iter_mut(): thread_local.IterMut_i32 {
++        return thread_local.mono.Mono_97a.`iter_mut$97a3aed9ea8876ca$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
+     }
+-
+-    override fun next(): T {
+-        if (pending == null) {
+-            val entry = raw.nextMut(threadLocal) ?: throw NoSuchElementException()
+-            pending = entry.value.value
+-        }
+-        val v = pending!!
+-        pending = null
+-        return v
++    
++    fun get_or_default(): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_311.`get_or_default$311576e6b87bd0f5$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
+     }
+-
+-    public fun sizeHint(): Pair<Int, Int?> {
+-        val remaining = raw.sizeHintFrozen(threadLocal).first + if (pending != null) 1 else 0
+-        return Pair(remaining, remaining)
++    
++    fun `get_or$391bc0b4bc257e58`(var1: Closure_6d2b31d95fe29559?): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_650.`get_or$650c4793ff7887ca$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    // Manual toString so we don't call `toString` on the [ThreadLocal], as
+-    // doing so would create a reference to this thread's value that
+-    // potentially aliases with a mutable reference we have given out.
+-    override fun toString(): String = "IterMut { raw: $raw }"
+-}
+-
+-/** An iterator that moves out of a [ThreadLocal]. */
+-internal class IntoIter<T : Any> internal constructor(
+-    threadLocal: ThreadLocal<T>,
+-) : Iterator<T> {
+-    private val buckets: Array<Array<Entry<T>>?>
+-    private val total: Int
+-    private var yielded: Int = 0
+-    private var bucket: Int = 0
+-    private var bucketSize: Int = 1
+-    private var index: Int = 0
+-    private var pending: T? = null
+-
+-    init {
+-        total = threadLocal.values.value
+-        buckets =
+-            Array(BUCKETS) { i ->
+-                val bucketArr = threadLocal.buckets[i].ref.value
+-                threadLocal.buckets[i].ref.value = null
+-                bucketArr
+-            }
+-        threadLocal.values.value = 0
++    
++    fun get(): Option_Refi32? {
++        return thread_local.mono.Mono_d5c.`get$d5c2989ec7628894$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
+     }
+-
+-    override fun hasNext(): Boolean {
+-        if (pending != null) return true
+-        pending = nextValue() ?: return false
+-        return true
++    
++    fun `get_or_try$4803849a43feff83`(var1: thread_local.Closure_725caa66ec67483c?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_ec5.`get_or_try$ec55b9aab7b8653e$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    override fun next(): T {
+-        val v = pending ?: nextValue() ?: throw NoSuchElementException()
+-        pending = null
+-        return v
++    
++    fun `get_or$7d279f07c855d3fc`(var1: Closure_0f8c1a2c99f24853?): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_5aa.`get_or$5aa1bceb17247e59$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
+     }
+-
+-    private fun nextValue(): T? {
+-        if (yielded == total) return null
+-        while (bucket < BUCKETS) {
+-            val bucketArr = buckets[bucket]
+-            if (bucketArr != null) {
+-                while (index < bucketSize) {
+-                    val entry = bucketArr[index]
+-                    index += 1
+-                    if (entry.present.value) {
+-                        yielded += 1
+-                        entry.present.value = false
+-                        val value = entry.value.value
+-                        entry.value.value = null
+-                        return value
+-                    }
+-                }
+-            }
+-            bucketSize = bucketSize shl 1
+-            bucket += 1
+-            index = 0
+-        }
+-        return null
++    
++    fun insert(var1: thread_local.thread_id.Thread, var2: kotlin.Int): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_d8d.`insert$d8d61639eb4ad4ba$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1, var2
++        )
+     }
+-
+-    public fun sizeHint(): Pair<Int, Int?> {
+-        val remaining = total - yielded + if (pending != null) 1 else 0
+-        return Pair(remaining, remaining)
++    
++    @Override override fun drop() {
++        thread_local.mono.Mono_9b8.`drop$9b84d6cd92dcc863$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
+     }
+-}
++    
++    fun into_iter(): thread_local.IntoIter_i32 {
++        return thread_local.mono.Mono_da5.`into_iter$da59ff0fd065c41b`(this)
++    }
++    
++    fun `get_or_try$e5a0b365bf34d85b`(var1: Closure_fac561dba6447bf5?): Result_Refi32_RefStr? {
++        return thread_local.mono.Mono_e6b.`get_or_try$e6b3bae3956ed04e$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
++    }
++    
++    fun _rust_drop_fields() {
++    }
++    
++    fun get_inner(var1: thread_local.thread_id.Thread): Option_Refi32? {
++        return thread_local.mono.Mono_dee.`get_inner$deee656b5ea6e8b5$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
++    }
++    
++    fun `get_or$a5661e064ce5e94b`(var1: Closure_0528cb93781be652?): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_408.`get_or$408fe4b147b90125$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
++    }
++    
++    @Override override fun fmt(var1: org.rustlang.runtime.Pointer?): Result_Unit_core_fmt_Error? {
++        return thread_local.mono.Mono_795.`fmt$795c5838b61c123c$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1, 0L, 0L
++        )
++    }
++    
++    fun `get_or_try$c55d3524db75f1e6`(var1: thread_local.Closure_ba0f57d9a9284cf5?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_e39.`get_or_try$e399e93e55200ed6$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
++    }
++    
++    fun clear() {
++        thread_local.mono.Mono_0d7.`clear$0d795785de6b9a3b$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
++    }
++    
++    fun `get_or_try$784e9f2d6cadaca2`(var1: thread_local.Closure_1396aaac4f34b104?): Result_Refi32_Unit? {
++        return thread_local.mono.Mono_41e.`get_or_try$41e00b207ad7e726$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L, var1
++        )
++    }
++    
++    fun eq(var1: thread_local.ThreadLocal_i32): kotlin.Boolean {
++        return this.buckets == var1.buckets && this.values.eq(var1.values)
++    }
++    
++    fun `get_or$7b2c0eef0d3e25c2`(): org.rustlang.runtime.Pointer? {
++        return thread_local.mono.Mono_5ef.`get_or$5ef977f5c7fc3cbb$relative`(
++        org.rustlang.runtime.Pointer.receiverCellAligned(this, 512, "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc", 8), 0L, 0L
++        )
++    }
++    
++    companion object {
++        fun `get_or_try$8923577d3206467c`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_442c63082686f80c?): Result_Refi32_Unit? {
++            return var0.`get_or_try$8923577d3206467c`(var1)
++        }
++        
++        fun `get_or$5ecb4d85cd350902`(var0: thread_local.ThreadLocal_i32, var1: Closure_a93d91db702c4b91?): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$5ecb4d85cd350902`(var1)
++        }
++        
++        fun rustDrop(var0: thread_local.ThreadLocal_i32) {
++            var0.rustDrop()
++        }
++        
++        fun `get_or_try$06066371e6cb58a3`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_b3ae6de6e859fd10?): Result_Refi32_Unit? {
++            return var0.`get_or_try$06066371e6cb58a3`(var1)
++        }
++        
++        fun `get_or_try$a90f371fe1e7fe37`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_a7ee33d39c48864b?): Result_Refi32_Unit? {
++            return var0.`get_or_try$a90f371fe1e7fe37`(var1)
++        }
++        
++        fun `get_or_try$57feeec52f63f817`(var0: thread_local.ThreadLocal_i32, var1: Closure_d77686d0d7cb6b69?): Result_Refi32_RefStr? {
++            return var0.`get_or_try$57feeec52f63f817`(var1)
++        }
++        
++        fun iter(var0: thread_local.ThreadLocal_i32): thread_local.Iter_i32 {
++            return var0.iter()
++        }
++        
++        fun `get_or$aa155c6e54964ae1`(var0: thread_local.ThreadLocal_i32, var1: Closure_f2877ad9a9eebfa3?): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$aa155c6e54964ae1`(var1)
++        }
++        
++        fun iter_mut(var0: thread_local.ThreadLocal_i32): thread_local.IterMut_i32 {
++            return var0.iter_mut()
++        }
++        
++        fun get_or_default(var0: thread_local.ThreadLocal_i32): org.rustlang.runtime.Pointer? {
++            return var0.get_or_default()
++        }
++        
++        fun `get_or$391bc0b4bc257e58`(var0: thread_local.ThreadLocal_i32, var1: Closure_6d2b31d95fe29559?): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$391bc0b4bc257e58`(var1)
++        }
++        
++        fun get(var0: thread_local.ThreadLocal_i32): Option_Refi32? {
++            return var0.get()
++        }
++        
++        fun `get_or_try$4803849a43feff83`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_725caa66ec67483c?): Result_Refi32_Unit? {
++            return var0.`get_or_try$4803849a43feff83`(var1)
++        }
++        
++        fun `get_or$7d279f07c855d3fc`(var0: thread_local.ThreadLocal_i32, var1: Closure_0f8c1a2c99f24853?): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$7d279f07c855d3fc`(var1)
++        }
++        
++        fun insert(var0: thread_local.ThreadLocal_i32, var1: thread_local.thread_id.Thread, var2: kotlin.Int): org.rustlang.runtime.Pointer? {
++            return var0.insert(var1, var2)
++        }
++        
++        fun drop(var0: thread_local.ThreadLocal_i32) {
++            var0.drop()
++        }
++        
++        fun with_capacity(var0: kotlin.Long): thread_local.ThreadLocal_i32 {
++            return thread_local.mono.Mono_de1.`with_capacity$de1b5fda7a6c5347`(var0)
++        }
++        
++        fun into_iter(var0: thread_local.ThreadLocal_i32): thread_local.IntoIter_i32 {
++            return var0.into_iter()
++        }
++        
++        fun `get_or_try$e5a0b365bf34d85b`(var0: thread_local.ThreadLocal_i32, var1: Closure_fac561dba6447bf5?): Result_Refi32_RefStr? {
++            return var0.`get_or_try$e5a0b365bf34d85b`(var1)
++        }
++        
++        fun _rust_drop_fields(var0: thread_local.ThreadLocal_i32) {
++            var0._rust_drop_fields()
++        }
++        
++        fun get_inner(var0: thread_local.ThreadLocal_i32, var1: thread_local.thread_id.Thread): Option_Refi32? {
++            return var0.get_inner(var1)
++        }
++        
++        fun `get_or$a5661e064ce5e94b`(var0: thread_local.ThreadLocal_i32, var1: Closure_0528cb93781be652?): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$a5661e064ce5e94b`(var1)
++        }
++        
++        fun fmt(var0: thread_local.ThreadLocal_i32, var1: org.rustlang.runtime.Pointer?): Result_Unit_core_fmt_Error? {
++            return var0.fmt(var1)
++        }
++        
++        fun `get_or_try$c55d3524db75f1e6`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_ba0f57d9a9284cf5?): Result_Refi32_Unit? {
++            return var0.`get_or_try$c55d3524db75f1e6`(var1)
++        }
++        
++        fun clear(var0: thread_local.ThreadLocal_i32) {
++            var0.clear()
++        }
++        
++        fun `get_or_try$784e9f2d6cadaca2`(var0: thread_local.ThreadLocal_i32, var1: thread_local.Closure_1396aaac4f34b104?): Result_Refi32_Unit? {
++            return var0.`get_or_try$784e9f2d6cadaca2`(var1)
++        }
++        
++        fun _rj_m_6e6577(): thread_local.ThreadLocal_i32 {
++            return thread_local.mono.Mono_a23.`new$a23c7d19b8e6075f`()
++        }
++        
++        fun `get_or$7b2c0eef0d3e25c2`(var0: thread_local.ThreadLocal_i32): org.rustlang.runtime.Pointer? {
++            return var0.`get_or$7b2c0eef0d3e25c2`()
++        }
++    }}

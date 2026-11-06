@@ -1,0 +1,38 @@
+[
+  {
+    "old": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+    "new": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedOptionExt.kt",
+    "diff": "diffs/previous-port-vs-UncheckedOptionExt.diff",
+    "command": [
+      "/usr/bin/diff",
+      "-u",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedOptionExt.kt"
+    ],
+    "exit_code": 1
+  },
+  {
+    "old": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+    "new": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedResultExt.kt",
+    "diff": "diffs/previous-port-vs-UncheckedResultExt.diff",
+    "command": [
+      "/usr/bin/diff",
+      "-u",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedResultExt.kt"
+    ],
+    "exit_code": 1
+  },
+  {
+    "old": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/unreachable/UncheckedResultExt.kt",
+    "new": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedResultExt.kt",
+    "diff": "diffs/current-jvm-vs-UncheckedResultExt.diff",
+    "command": [
+      "/usr/bin/diff",
+      "-u",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/unreachable/UncheckedResultExt.kt",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin/threadlocal_unreachable/UncheckedResultExt.kt"
+    ],
+    "exit_code": 1
+  }
+]

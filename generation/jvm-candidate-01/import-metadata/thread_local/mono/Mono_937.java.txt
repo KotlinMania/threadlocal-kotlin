@@ -1,0 +1,2 @@
+org.rustlang.core.Tuple_org_rustlang_core_option_Option_MutRefcore_option_Option_thread_local_thread_id_ThreadGuard
+org.rustlang.core.option.Option_MutRefcore_option_Option_thread_local_thread_id_ThreadGuard

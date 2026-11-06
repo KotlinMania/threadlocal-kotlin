@@ -1,0 +1,2 @@
+org.rustlang.core.Tuple_Ptrorg_rustlang_core_cell_Cell_core_option_Option_thread_local_thread_id_Thread
+org.rustlang.core.option.Option_thread_local_thread_id_Thread

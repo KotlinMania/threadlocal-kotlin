@@ -1,0 +1,4 @@
+org.rustlang.alloc.boxed.BoxRaw_thread_local_Entry_i32Slice
+org.rustlang.alloc.boxed.Box_thread_local_Entry_i32Slice_alloc_alloc_Global
+org.rustlang.core.ptr.non_null.NonNull_thread_local_Entry_i32Slice
+org.rustlang.runtime.SliceView

@@ -1,0 +1,2 @@
+org.rustlang.core.sync.atomic.Atomic_MutPtrthread_local_Entry_i32
+org.rustlang.runtime.RustCopy

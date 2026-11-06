@@ -1,0 +1,7 @@
+org.rustlang.core.cell.UnsafeCell_core_sync_atomic_private_Align8_usize
+org.rustlang.core.marker.PhantomData_core_cell_Cell_core_cell_Cell_core_option_Option_thread_local_thread_id_Thread
+org.rustlang.core.option.Option_IFnPtr_Pointer_to_void
+org.rustlang.core.sync.atomic.Atomic_usize
+org.rustlang.core.sync.atomic._rj_p_70726976617465.Align8_usize
+org.rustlang.std.sys.thread_local.key.racy.LazyKey
+org.rustlang.std.sys.thread_local.os.Storage_core_cell_Cell_core_option_Option_thread_local_thread_id_Thread_8

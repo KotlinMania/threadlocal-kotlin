@@ -1,0 +1,4 @@
+org.rustlang.core.cell.Cell_usize
+org.rustlang.core.ops.drop.Drop
+org.rustlang.runtime.RustCopy
+org.rustlang.runtime.RustDrop

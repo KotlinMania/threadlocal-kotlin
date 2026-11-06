@@ -1,3 +1,0 @@
-headers = atomic_wrapper.h
-headerFilter = *
-compilerOpts = -Isrc/nativeInterop/cinterop

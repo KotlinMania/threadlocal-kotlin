@@ -1,0 +1,6 @@
+org.rustlang.core.Tuple_u64_org_rustlang_core_option_Option_usize
+org.rustlang.core.iter.traits.exact_size.ExactSizeIterator
+org.rustlang.core.iter.traits.iterator._rj_c_4974657261746f72
+org.rustlang.core.mono.Mono_7ad
+org.rustlang.core.option.Option_MutRefi32
+org.rustlang.runtime.RustCopy

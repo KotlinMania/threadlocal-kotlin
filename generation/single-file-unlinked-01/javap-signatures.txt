@@ -1,0 +1,5 @@
+public interface threadlocal_unreachable.UncheckedOptionExt {
+  public abstract void unchecked_unwrap_none();
+}
+public interface threadlocal_unreachable.UncheckedResultExt {
+}

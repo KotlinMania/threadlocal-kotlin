@@ -1,0 +1,210 @@
+{
+  "pairs": [
+    {
+      "symbol": "Thread",
+      "rust_source": "thread_id.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/thread_id/Thread.kt",
+      "diff": "generation/jvm-candidate-01/diffs/Thread.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/thread_id/Thread.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "RawIter",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/RawIter.kt",
+      "diff": "generation/jvm-candidate-01/diffs/RawIter.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/RawIter.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "ThreadLocal",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/ThreadLocal_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/ThreadLocal.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/ThreadLocal_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "Iter",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/Iter_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/Iter.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/Iter_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "IterMut",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/IterMut_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/IterMut.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/IterMut_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "IntoIter",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/IntoIter_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/IntoIter.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/IntoIter_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "Entry",
+      "rust_source": "lib.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/Entry_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/Entry.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/Entry_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "CachedThreadLocal",
+      "rust_source": "cached.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/cached/CachedThreadLocal_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/CachedThreadLocal.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/cached/CachedThreadLocal_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "CachedIterMut",
+      "rust_source": "cached.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/cached/CachedIterMut_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/CachedIterMut.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/cached/CachedIterMut_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "CachedIntoIter",
+      "rust_source": "cached.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/cached/CachedIntoIter_i32.kt",
+      "diff": "generation/jvm-candidate-01/diffs/CachedIntoIter.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/cached/CachedIntoIter_i32.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "ThreadIdManager",
+      "rust_source": "thread_id.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/thread_id/ThreadIdManager.kt",
+      "diff": "generation/jvm-candidate-01/diffs/ThreadIdManager.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/thread_id/ThreadIdManager.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "ThreadIdFunctions",
+      "rust_source": "thread_id.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/_rj_c_7468726561645f6964.kt",
+      "diff": "generation/jvm-candidate-01/diffs/ThreadIdFunctions.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/_rj_c_7468726561645f6964.kt"
+      ],
+      "exit_code": 1
+    },
+    {
+      "symbol": "UncheckedResultExt",
+      "rust_source": "unreachable.rs",
+      "previous_source": "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+      "preserved_previous_source": "generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+      "active_source": "src/jvmMain/kotlin/thread_local/unreachable/UncheckedResultExt.kt",
+      "diff": "generation/jvm-candidate-01/diffs/UncheckedResultExt.diff",
+      "command": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+        "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local/unreachable/UncheckedResultExt.kt"
+      ],
+      "exit_code": 1
+    }
+  ],
+  "full_tree_diff": {
+    "path": "generation/jvm-candidate-01/diffs/full-tree.diff",
+    "command": [
+      "/usr/bin/diff",
+      "-ruN",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/jvm-candidate-01/previous-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal",
+      "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local"
+    ],
+    "exit_code": 1
+  },
+  "interpretation": "Complete-file plain diffs; composite old files appear in more than one pair. Wrapper files delegate implementation bodies to mono/ helpers. No normalization, filtering, compilation or semantic equivalence claim."
+}

@@ -1,0 +1,5 @@
+org.rustlang.core.cell.UnsafeCell_core_mem_maybe_uninit_MaybeUninit_i32
+org.rustlang.core.ops.drop.Drop
+org.rustlang.core.sync.atomic.Atomic_bool
+org.rustlang.runtime.RustCopy
+org.rustlang.runtime.RustDrop

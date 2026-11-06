@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-24T06:58:03.045701+00:00",
+  "route": "unchanged thread_local 1.1.9 -> existing Rust/JVM backend -> Vineflower -> IntelliJ NewJ2K; produced by existing JVM worker",
+  "active_source_directory": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/src/jvmMain/kotlin/thread_local",
+  "active_files": 126,
+  "active_files_byte_identical_to_candidate_baseline": true,
+  "raw_baseline": "generation/jvm-candidate-01/raw-converter",
+  "baseline_with_imports": "generation/jvm-candidate-01/candidate-baseline",
+  "source_set_reason": "The actual candidate imports JVM Rust runtime classes and java.lang constructs. Its emitted package names and runtime class descriptors are preserved exactly; no claim of commonMain/KMP compatibility.",
+  "removed_mapped_files": [
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt"
+  ],
+  "previous_contents": "generation/jvm-candidate-01/previous-port",
+  "unrelated_tracked_files_unchanged": 169,
+  "original_index_preserved_before_staging": true,
+  "compilation": false,
+  "tests": false,
+  "semantics_validated": false,
+  "package_or_body_changes": [],
+  "known_api_impact": "The previous io.github.kotlinmania.threadlocal common API is removed in these six files. Existing callers, tests and platform glue using it are not migrated; the specialized thread_local JVM output does not provide a generic KMP replacement.",
+  "git_head_unchanged": "feb9785eff699e95301b7d25c2318f6d4e776bb1"
+}

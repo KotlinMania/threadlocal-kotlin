@@ -1,0 +1,60 @@
+package thread_local
+
+import org.rustlang.runtime.MemoryBytes
+ import org.rustlang.runtime.RustCopy
+ 
+
+class PointerCodec_thread_local_Iter_of_i32_40bytes_e9d323f860 : RustCopy {
+    @Override override fun rustCopy(): Object {
+        return thread_local.PointerCodec_thread_local_Iter_of_i32_40bytes_e9d323f860()
+    }
+    
+    companion object {
+        fun decode(var0: kotlin.ByteArray?): thread_local.Iter_i32 {
+            val var10000: Array<Object?> = kotlin.arrayOfNulls<Object>(40)
+            var var1: kotlin.Long = MemoryBytes.read(var0, 0, 8)
+            val var3: String = "thread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc"
+            val var4: String = "@raw-pointer\n512\nthread_local/ThreadLocal_i32\nthread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc"
+            val var13: org.rustlang.runtime.Pointer? = org.rustlang.runtime.Pointer.fromEncodedAddress(var1, 512L, var3, var4)
+            var1 = MemoryBytes.read(var0, 8, 8)
+            val var5: kotlin.Long = MemoryBytes.read(var0, 16, 8)
+            val var7: kotlin.Long = MemoryBytes.read(var0, 24, 8)
+            val var9: kotlin.Long = MemoryBytes.read(var0, 32, 8)
+            val var11: thread_local.RawIter = thread_local.RawIter(var1, var5, var7, var9)
+            return thread_local.Iter_i32(var13, var11)
+        }
+        
+        fun encode(var0: thread_local.Iter_i32): kotlin.ByteArray {
+            val var1: kotlin.ByteArray = kotlin.ByteArray(40)
+            val var10000: Array<Object?> = kotlin.arrayOfNulls<Object>(40)
+            val var2: org.rustlang.runtime.Pointer? = org.rustlang.runtime.Pointer.materializeRelative(var0.thread_local, var0.`thread_local$rcj$elementOffset`, var0.`thread_local$rcj$byteOffset`)
+            val var3: String = "@raw-pointer\n512\nthread_local/ThreadLocal_i32\nthread_local/PointerCodec_thread_local_ThreadLocal_of_i32_512bytes_27428909dc"
+            val var4: kotlin.ByteArray = var1
+            var var5: kotlin.Long = org.rustlang.runtime.Pointer.encodedAddress(var2, var4, 0, 8, var3)
+            MemoryBytes.write(var1, 0, 8, var5)
+            val var7: thread_local.RawIter = var0.raw
+            var5 = var7.yielded
+            MemoryBytes.write(var1, 8, 8, var5)
+            var5 = var7.bucket
+            MemoryBytes.write(var1, 16, 8, var5)
+            var5 = var7.bucket_size
+            MemoryBytes.write(var1, 24, 8, var5)
+            var5 = var7.index
+            MemoryBytes.write(var1, 32, 8, var5)
+            return var1
+        }
+        
+        fun `bind$relative`(var0: org.rustlang.runtime.Pointer, var1: kotlin.Long, var3: kotlin.Long, var5: thread_local.Iter_i32) {
+            var var0: org.rustlang.runtime.Pointer = var0
+            var0 = org.rustlang.runtime.Pointer.materializeRelative(var0, var1, var3)
+            val var9: thread_local.RawIter? = var5.raw
+            var0 = var0
+            val var6: String = "thread_local/PointerCodec_thread_local_RawIter_32bytes_f90e0c2aa6"
+            val var10: thread_local.RawIter? = var9
+            var0.bindNestedMemoryView(var10, 8L, 32L, var6)
+        }
+        
+        fun bind(var0: org.rustlang.runtime.Pointer, var1: thread_local.Iter_i32) {
+            thread_local.PointerCodec_thread_local_Iter_of_i32_40bytes_e9d323f860.Companion.`bind$relative`(var0, 0L, 0L, var1)
+        }
+    }}

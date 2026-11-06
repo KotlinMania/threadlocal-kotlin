@@ -1,0 +1,7 @@
+org.rustlang.core.cell.UnsafeCell_core_mem_maybe_uninit_MaybeUninit_i32
+org.rustlang.core.cell.UnsafeCell_core_sync_atomic_private_Align1_u8
+org.rustlang.core.mem.maybe_uninit.MaybeUninit_i32
+org.rustlang.core.sync.atomic.Atomic_bool
+org.rustlang.core.sync.atomic._rj_p_70726976617465.Align1_u8
+org.rustlang.runtime.MemoryBytes
+org.rustlang.runtime.RustCopy

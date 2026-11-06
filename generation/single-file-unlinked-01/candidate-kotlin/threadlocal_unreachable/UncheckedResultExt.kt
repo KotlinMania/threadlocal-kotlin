@@ -1,0 +1,3 @@
+package threadlocal_unreachable
+
+interface UncheckedResultExt 

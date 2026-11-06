@@ -1,0 +1,62 @@
+error: only metadata stub found for `rlib` dependency `std`. Please provide path to the corresponding .rmeta file with full metadata
+
+error: cannot resolve a prelude import
+
+error: only metadata stub found for `rlib` dependency `std`. Please provide path to the corresponding .rmeta file with full metadata
+ --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:8:5
+  |
+8 | use std::hint::unreachable_unchecked;
+  |     ^^^
+
+error[E0425]: cannot find type `Option` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:28:35
+   |
+28 | impl<T> UncheckedOptionExt<T> for Option<T> {
+   |                                   ^^^^^^ not found in this scope
+
+error[E0531]: cannot find tuple struct or tuple variant `Some` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:31:13
+   |
+31 |             Some(x) => x,
+   |             ^^^^ not found in this scope
+
+error[E0425]: cannot find type `Result` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:43:41
+   |
+43 | impl<T, E> UncheckedResultExt<T, E> for Result<T, E> {
+   |                                         ^^^^^^ not found in this scope
+
+error[E0531]: cannot find tuple struct or tuple variant `Ok` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:46:13
+   |
+46 |             Ok(x) => x,
+   |             ^^ not found in this scope
+
+error[E0531]: cannot find tuple struct or tuple variant `Err` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:47:13
+   |
+47 |             Err(_) => unreachable_unchecked(),
+   |             ^^^ not found in this scope
+
+error[E0531]: cannot find tuple struct or tuple variant `Ok` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:53:13
+   |
+53 |             Ok(_) => unreachable_unchecked(),
+   |             ^^ not found in this scope
+
+error[E0531]: cannot find tuple struct or tuple variant `Err` in this scope
+  --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:54:13
+   |
+54 |             Err(e) => e,
+   |             ^^^ not found in this scope
+
+error[E0463]: can't find crate for `compiler_builtins`
+ --> /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/original_unreachable/unreachable.rs:8:1
+  |
+8 | use std::hint::unreachable_unchecked;
+  | ^ can't find crate
+
+error: aborting due to 11 previous errors
+
+Some errors have detailed explanations: E0425, E0463, E0531.
+For more information about an error, try `rustc --explain E0425`.

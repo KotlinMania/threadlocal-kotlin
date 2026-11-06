@@ -1,0 +1,211 @@
+{
+  "pairs": [
+    {
+      "label": "Thread",
+      "rust_source": "thread_id.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+      "candidate_file": "candidate-kotlin/thread_local/thread_id/Thread.kt",
+      "diff": "diffs/Thread.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/thread_id/Thread.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 2515
+    },
+    {
+      "label": "RawIter",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+      "candidate_file": "candidate-kotlin/thread_local/RawIter.kt",
+      "diff": "diffs/RawIter.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/RawIter.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 7549
+    },
+    {
+      "label": "ThreadLocal",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "candidate_file": "candidate-kotlin/thread_local/ThreadLocal_i32.kt",
+      "diff": "diffs/ThreadLocal.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/ThreadLocal_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 31485
+    },
+    {
+      "label": "Iter",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "candidate_file": "candidate-kotlin/thread_local/Iter_i32.kt",
+      "diff": "diffs/Iter.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/Iter_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 18880
+    },
+    {
+      "label": "IterMut",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "candidate_file": "candidate-kotlin/thread_local/IterMut_i32.kt",
+      "diff": "diffs/IterMut.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/IterMut_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 19041
+    },
+    {
+      "label": "IntoIter",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "candidate_file": "candidate-kotlin/thread_local/IntoIter_i32.kt",
+      "diff": "diffs/IntoIter.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/IntoIter_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 19228
+    },
+    {
+      "label": "Entry",
+      "rust_source": "lib.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+      "candidate_file": "candidate-kotlin/thread_local/Entry_i32.kt",
+      "diff": "diffs/Entry.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/Entry_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 17988
+    },
+    {
+      "label": "CachedThreadLocal",
+      "rust_source": "cached.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "candidate_file": "candidate-kotlin/thread_local/cached/CachedThreadLocal_i32.kt",
+      "diff": "diffs/CachedThreadLocal.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/cached/CachedThreadLocal_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 11183
+    },
+    {
+      "label": "CachedIterMut",
+      "rust_source": "cached.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "candidate_file": "candidate-kotlin/thread_local/cached/CachedIterMut_i32.kt",
+      "diff": "diffs/CachedIterMut.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/cached/CachedIterMut_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 7097
+    },
+    {
+      "label": "CachedIntoIter",
+      "rust_source": "cached.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+      "candidate_file": "candidate-kotlin/thread_local/cached/CachedIntoIter_i32.kt",
+      "diff": "diffs/CachedIntoIter.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/cached/CachedIntoIter_i32.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 7938
+    },
+    {
+      "label": "ThreadIdManager",
+      "rust_source": "thread_id.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "candidate_file": "candidate-kotlin/thread_local/thread_id/ThreadIdManager.kt",
+      "diff": "diffs/ThreadIdManager.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/thread_id/ThreadIdManager.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 5349
+    },
+    {
+      "label": "ThreadIdFunctions",
+      "rust_source": "thread_id.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+      "candidate_file": "candidate-kotlin/thread_local/_rj_c_7468726561645f6964.kt",
+      "diff": "diffs/ThreadIdFunctions.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/_rj_c_7468726561645f6964.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 38791
+    },
+    {
+      "label": "UncheckedResultExt",
+      "rust_source": "unreachable.rs",
+      "existing_file": "existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+      "candidate_file": "candidate-kotlin/thread_local/unreachable/UncheckedResultExt.kt",
+      "diff": "diffs/UncheckedResultExt.diff",
+      "argv": [
+        "/usr/bin/diff",
+        "-u",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+        "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/unreachable/UncheckedResultExt.kt"
+      ],
+      "exit_code": 1,
+      "bytes": 2227
+    }
+  ],
+  "full_tree": {
+    "argv": [
+      "/usr/bin/diff",
+      "-ruN",
+      "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal",
+      "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local"
+    ],
+    "exit_code": 1,
+    "path": "diffs/full-tree.diff",
+    "bytes": 701759
+  },
+  "interpretation": "Ordinary complete-file diffs. Some existing files combine multiple generated types. No package/name normalization or semantic filtering."
+}

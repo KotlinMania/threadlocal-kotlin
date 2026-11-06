@@ -1,0 +1,4 @@
+org.rustlang.core.cell.Cell_core_option_Option_thread_local_thread_id_Thread
+org.rustlang.core.cell.UnsafeCell_core_option_Option_thread_local_thread_id_Thread
+org.rustlang.core.marker.PhantomData_RefUnit
+org.rustlang.core.option.Option_thread_local_thread_id_Thread

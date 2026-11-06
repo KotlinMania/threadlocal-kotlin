@@ -1,0 +1,7 @@
+org.rustlang.alloc.vec.Vec_i32_alloc_alloc_Global
+org.rustlang.core.Tuple_u64_org_rustlang_core_option_Option_usize
+org.rustlang.core.iter.traits.collect.IntoIterator
+org.rustlang.core.iter.traits.iterator._rj_c_4974657261746f72
+org.rustlang.core.option.Option_i32
+org.rustlang.runtime.RustCopy
+org.rustlang.runtime.RustDrop

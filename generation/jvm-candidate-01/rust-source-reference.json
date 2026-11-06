@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/rust-lang/rust.git",
+  "checkout": "/Volumes/stuff/Projects/kotlinmania/rust_lang",
+  "commit": "34228cf7f5bdd08d320dedf008b8995dd3e743e2",
+  "source_version": "1.101.0",
+  "selection": "official shallow HEAD checkout requested by user; not asserted to match the toolchain used to produce the JVM candidate",
+  "std_reexports": {
+    "cell": "library/std/src/lib.rs:518 -> library/core/src/cell.rs",
+    "mem": "library/std/src/lib.rs:560 -> library/core/src/mem/mod.rs"
+  },
+  "reference_hashes": {
+    "library/core/src/cell.rs": "2bc5acbab3ff2fac122bb2cb1bb343631d9ea9d99d192869376ec16189272fb3",
+    "library/core/src/mem/mod.rs": "aa24b0374401ec7349eef2e7d1bf399e44b9236653096d1a26a2c2a3dffe38b5",
+    "library/core/src/mem/maybe_uninit.rs": "1230d267542337ee2842c29d8227cf8a58fe75c53a2a70efaee3922c4e8e25c0",
+    "library/std/src/lib.rs": "833b80d008e1e62fa04374f69919f18e9507a790e429bfcfa4ed6462649b1869",
+    "src/version": "f5e4ace3ef5df22e892ed5e7e0b0ebc5b6b2bdf20a73305258e645df9ccec6fc"
+  },
+  "thread_local_version": "1.1.9",
+  "thread_local_packaged_revision": "4b7cc0f30b81b768fafc4b0ef4d541bfc94a0433",
+  "thread_local_hashes": {
+    "src/lib.rs": "0dab6a6de9c6411bd3915deabc39c21d43b178836f714135d86c73fc13911244",
+    "src/thread_id.rs": "ac0f4cb9c7195217c09c9535987b986946b9ca2a17e1cfc73f2ae174ace4df58",
+    "src/cached.rs": "253cb48da470265f4c4702a4f9f6b8670860cb092d8304d807717d751d0b3350",
+    "src/unreachable.rs": "f0c65f1b0516cc92fbd7df2c8c8edfdac5362377d27ae5b91a12204673e2fd73",
+    "benches/thread_local.rs": "37dc7f2b6bc30ea093828ae0e5509dc5ffdf63fa8127804ff359e49e1175356e",
+    "Cargo.toml": "54e1beedf0c7eeb77721fda4f8997295bf1e404fb9d092e87f81038e8e8fd466"
+  }
+}

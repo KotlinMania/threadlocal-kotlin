@@ -1,0 +1,21 @@
+{
+  "command": [
+    "/Applications/IntelliJ IDEA.app/Contents/MacOS/idea",
+    "candidate-j2k",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/source-java",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/candidate-kotlin",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/original_unreachable_rmeta/bundle-only.jar"
+  ],
+  "host_jar": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/tmp/jvm-transpiled-candidate-01/idea-plugins/candidate-j2k/lib/starter.jar",
+  "host_jar_sha256": "8e6cc4627e4239c8406d23a2d4c091ce87324e425a026bb671da86ae0ccf522a",
+  "environment_overrides": {
+    "IDEA_PROPERTIES": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/idea.properties",
+    "IDEA_VM_OPTIONS": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/idea.vmoptions",
+    "TMPDIR": "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/idea/temporary"
+  },
+  "status": "finished",
+  "generated_code_compilation": false,
+  "tests": false,
+  "exit_code": 3,
+  "elapsed_seconds": 0.239
+}

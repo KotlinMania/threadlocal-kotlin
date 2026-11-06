@@ -1,0 +1,2 @@
+org.rustlang.core.Tuple_Ptrorg_rustlang_alloc_collections_binary_heap_BinaryHeap_core_cmp_Reverse_usize_alloc_alloc_Global
+org.rustlang.core.option.Option_core_cmp_Reverse_usize

@@ -1,0 +1,11 @@
+org.rustlang.core.cell.UnsafeCell_core_sync_atomic_private_Align1_u8
+org.rustlang.core.cell.UnsafeCell_core_sync_atomic_private_Align4_u32
+org.rustlang.core.cell.UnsafeCell_thread_local_thread_id_ThreadIdManager
+org.rustlang.core.option.Option_alloc_collections_binary_heap_BinaryHeap_core_cmp_Reverse_usize_alloc_alloc_Global
+org.rustlang.core.sync.atomic.Atomic_bool
+org.rustlang.core.sync.atomic.Atomic_u32
+org.rustlang.core.sync.atomic._rj_p_70726976617465.Align1_u8
+org.rustlang.core.sync.atomic._rj_p_70726976617465.Align4_u32
+org.rustlang.std.sync.poison.Flag
+org.rustlang.std.sync.poison.mutex.Mutex_thread_local_thread_id_ThreadIdManager
+org.rustlang.std.sys.sync.mutex.futex.Mutex

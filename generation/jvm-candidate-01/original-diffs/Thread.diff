@@ -1,0 +1,63 @@
+--- /Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/existing-port/src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt	2026-05-08 09:07:39
++++ /Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/threadlocal-candidate-01/candidate-kotlin/thread_local/thread_id/Thread.kt	2026-10-23 23:50:11
+@@ -1,32 +1,31 @@
+-// Translated from upstream thread_local-1.1.9/src/thread_id.rs
+-package io.github.kotlinmania.threadlocal
++package thread_local.thread_id
+ 
+-/**
+- * Data which is unique to the current thread while it is running.
+- * A thread ID may be reused after a thread exits.
+- */
+-internal data class Thread(
+-    /** The thread ID obtained from the thread ID manager. */
+-    val id: Int,
+-    /** The bucket this thread's local storage will be in. */
+-    val bucket: Int,
+-    /** The size of the bucket this thread's local storage will be in. */
+-    val bucketSize: Int,
+-    /** The index into the bucket this thread's local storage is in. */
+-    val index: Int,
+-) {
+-    companion object {
+-        fun new(id: Int): Thread {
+-            val bucket = POINTER_WIDTH - (id + 1).countLeadingZeroBits() - 1
+-            val bucketSize = 1 shl bucket
+-            val index = id - (bucketSize - 1)
++import org.rustlang.runtime.RustCopy
++ 
+ 
+-            return Thread(
+-                id = id,
+-                bucket = bucket,
+-                bucketSize = bucketSize,
+-                index = index,
+-            )
+-        }
++class Thread (var1: kotlin.Long, var3: kotlin.Long, var5: kotlin.Long, var7: kotlin.Long) : RustCopy {
++    var id: kotlin.Long
++    var bucket: kotlin.Long
++    var bucket_size: kotlin.Long
++    var index: kotlin.Long
++    
++    init {
++        this.id = var1
++        this.bucket = var3
++        this.bucket_size = var5
++        this.index = var7
+     }
+-}
++    
++    @Override override fun rustCopy(): Object {
++        return thread_local.thread_id.Thread(this.id, this.bucket, this.bucket_size, this.index)
++    }
++    
++    fun eq(var1: thread_local.thread_id.Thread): kotlin.Boolean {
++        return this.id == var1.id && this.bucket == var1.bucket && this.bucket_size == var1.bucket_size && this.index == var1.index
++    }
++    companion object {
++        fun _rj_m_6e6577(var0: kotlin.Long): thread_local.thread_id.Thread {
++            return thread_local._rj_c_7468726561645f6964.`new$8743d761975e57b3`(var0)
++        }
++        
++    }}

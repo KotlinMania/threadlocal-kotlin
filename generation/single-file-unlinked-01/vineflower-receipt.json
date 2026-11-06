@@ -1,0 +1,15 @@
+{
+  "command": [
+    "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home/bin/java",
+    "-Xmx512m",
+    "-jar",
+    "/Volumes/stuff/Projects/kotlinmania/automation-artifacts/rust-jvm-j2k-experiment-20261024-task5/j2k-gate-01/vineflower-core.jar",
+    "--thread-count=1",
+    "-e=/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/original_unreachable_rmeta/bundle-only.jar",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/original_unreachable_rmeta/source-owned-bytecode",
+    "/Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/generation/single-file-unlinked-01/source-java"
+  ],
+  "exit_code": 0,
+  "tool_sha256": "e1503176b8c3f6c45d94f323b5341b5595860df6d16115f1a05595f12ff064bb",
+  "policy": "Only the two source-namespace class files are decompiled. Other 77 assembled class definitions remain inventoried as pre-link dependencies/helpers; none are silently presented as original-file source."
+}

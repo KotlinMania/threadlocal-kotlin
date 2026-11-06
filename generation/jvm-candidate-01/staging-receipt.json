@@ -1,0 +1,22 @@
+{
+  "utc": "2026-10-24T07:01:57.610168+00:00",
+  "new_files_staged_before_this_receipt": 726,
+  "active_kotlin_files_staged": 126,
+  "mapped_old_source_paths_removed_from_index": [
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Cached.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/RawIter.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Thread.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/ThreadLocal.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/Unreachable.kt",
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/internal/ThreadId.kt"
+  ],
+  "other_owner_index_entries_preserved": true,
+  "other_owner_unstaged_changes_preserved": [
+    "src/commonMain/kotlin/io/github/kotlinmania/threadlocal/atomics/KMAtomicPtr.kt"
+  ],
+  "head_unchanged": "feb9785eff699e95301b7d25c2318f6d4e776bb1",
+  "commits_created": 0,
+  "compiler_commands": [],
+  "test_commands": [],
+  "review_entrypoint": "generation/jvm-candidate-01/README.md"
+}

@@ -1,0 +1,68 @@
+
+**Start Failed**
+
+Internal error
+
+java.net.SocketException: Operation not permitted
+	at java.base/sun.nio.ch.UnixDomainSockets.bind0(Native Method)
+	at java.base/sun.nio.ch.UnixDomainSockets.bind(UnixDomainSockets.java:101)
+	at java.base/sun.nio.ch.ServerSocketChannelImpl.unixBind(ServerSocketChannelImpl.java:321)
+	at java.base/sun.nio.ch.ServerSocketChannelImpl.bind(ServerSocketChannelImpl.java:295)
+	at java.base/java.nio.channels.ServerSocketChannel.bind(ServerSocketChannel.java:221)
+	at com.intellij.platform.ide.bootstrap.DirectoryLock.tryListen(DirectoryLock.java:294)
+	at com.intellij.platform.ide.bootstrap.DirectoryLock.lockOrActivate(DirectoryLock.java:231)
+	at com.intellij.platform.ide.bootstrap.StartupUtil.lockSystemDirs(startup.kt:564)
+	at com.intellij.platform.ide.bootstrap.StartupUtil.access$lockSystemDirs(startup.kt:1)
+	at com.intellij.platform.ide.bootstrap.StartupUtil$startApplication$lockSystemDirsJob$1$1.invokeSuspend(startup.kt:151)
+	at com.intellij.platform.ide.bootstrap.StartupUtil$startApplication$lockSystemDirsJob$1$1.invoke(startup.kt)
+	at com.intellij.platform.ide.bootstrap.StartupUtil$startApplication$lockSystemDirsJob$1$1.invoke(startup.kt)
+	at kotlinx.coroutines.intrinsics.UndispatchedKt.startUndspatched(Undispatched.kt:67)
+	at kotlinx.coroutines.intrinsics.UndispatchedKt.startUndispatchedOrReturn(Undispatched.kt:43)
+	at kotlinx.coroutines.BuildersKt__Builders_commonKt.withContext(Builders.common.kt:165)
+	at kotlinx.coroutines.BuildersKt.withContext(Unknown Source)
+	at com.intellij.platform.diagnostic.telemetry.impl.TracerKt.span(tracer.kt:62)
+	at com.intellij.platform.diagnostic.telemetry.impl.TracerKt.span$default(tracer.kt:55)
+	at com.intellij.platform.ide.bootstrap.StartupUtil$startApplication$lockSystemDirsJob$1.invokeSuspend(startup.kt:150)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:34)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:100)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:610)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runDefaultDispatcherTask(CoroutineScheduler.kt:1194)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:906)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:775)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:762)
+	Suppressed: java.net.SocketException: Operation not permitted
+		at java.base/sun.nio.ch.UnixDomainSockets.bind0(Native Method)
+		at java.base/sun.nio.ch.UnixDomainSockets.bind(UnixDomainSockets.java:101)
+		at java.base/sun.nio.ch.ServerSocketChannelImpl.unixBind(ServerSocketChannelImpl.java:321)
+		at java.base/sun.nio.ch.ServerSocketChannelImpl.bind(ServerSocketChannelImpl.java:295)
+		at java.base/java.nio.channels.ServerSocketChannel.bind(ServerSocketChannel.java:221)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.tryListen(DirectoryLock.java:294)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.lockOrActivate(DirectoryLock.java:181)
+		... 19 more
+	Suppressed: java.net.SocketException: No such file or directory
+		at java.base/sun.nio.ch.UnixDomainSockets.connect0(Native Method)
+		at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:138)
+		at java.base/sun.nio.ch.UnixDomainSockets.connect(UnixDomainSockets.java:134)
+		at java.base/sun.nio.ch.SocketChannelImpl.connect(SocketChannelImpl.java:950)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.tryConnect(DirectoryLock.java:336)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.lockOrActivate(DirectoryLock.java:189)
+		... 19 more
+	Suppressed: java.nio.file.NoSuchFileException: /Volumes/stuff/Projects/kotlinmania/threadlocal-kotlin/build/translation-probes/single-file-unlinked-01/idea/config/.lock
+		at java.base/sun.nio.fs.UnixException.translateToIOException(UnixException.java:94)
+		at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:108)
+		at java.base/sun.nio.fs.UnixException.rethrowAsIOException(UnixException.java:114)
+		at java.base/sun.nio.fs.UnixFileSystemProvider.newFileChannel(UnixFileSystemProvider.java:213)
+		at java.base/sun.nio.fs.UnixFileSystemProvider.newByteChannel(UnixFileSystemProvider.java:244)
+		at com.intellij.platform.core.nio.fs.TracingFileSystemProvider.newByteChannel(TracingFileSystemProvider.java:98)
+		at java.base/java.nio.file.Files.newByteChannel(Files.java:357)
+		at java.base/java.nio.file.Files.newByteChannel(Files.java:399)
+		at java.base/java.nio.file.Files.readAllBytes(Files.java:2973)
+		at java.base/java.nio.file.Files.readString(Files.java:3043)
+		at java.base/java.nio.file.Files.readString(Files.java:3006)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.remotePID(DirectoryLock.java:486)
+		at com.intellij.platform.ide.bootstrap.DirectoryLock.lockOrActivate(DirectoryLock.java:197)
+		... 19 more
+
+-----
+JRE: 25.0.4+1-b508.27 aarch64 (JetBrains s.r.o.)
+/Applications/IntelliJ IDEA.app/Contents/jbr/Contents/Home
