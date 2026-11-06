@@ -1,6 +1,13 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
+import io.github.kotlinmania.threadlocal.compat.CPointer
+import io.github.kotlinmania.threadlocal.compat.Copy
+import io.github.kotlinmania.threadlocal.compat.transmute
+import io.github.kotlinmania.threadlocal.compat.Sized
+import io.github.kotlinmania.threadlocal.compat.AtomicPrimitive
+import io.github.kotlinmania.threadlocal.compat.AO
+
 // slice: source lines 428-449
 
 /**
@@ -11,7 +18,7 @@ package io.github.kotlinmania.threadlocal.atomics
  * **Note**: This type is only available on platforms that support atomic
  * loads and stores of pointers. Its size depends on the target pointer's size.
  */
-typealias AtomicPtr<T> = Atomic<CPointer<T>>;
+typealias AtomicPtr<T> = Atomic<CPointer<T>>
 
 /**
  * Creates a null `AtomicPtr<T>`.
@@ -32,16 +39,16 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicPtr;
+ * import std.sync.atomic.AtomicPtr
  * 
- * val ptr = 5;
- * val atomicPtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val atomicPtr = AtomicPtr(ptr)
  * ```
  */
     fun new(p: CPointer<T>): AtomicPtr<T> {
         // SAFETY:
         // `Atomic<T>` is essentially a transparent wrapper around `T`.
-        run { transmute(p) }
+        transmute(p)
     }
 
 /**
@@ -50,24 +57,24 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{this, AtomicPtr};
+ * import std.sync.atomic.{this, AtomicPtr}
  * 
  * // Get a pointer to an allocated value
- * val ptr: CPointer<CPointer<UByte>> = Box.intoRaw(Box(std.ptr.nullMut()));
+ * val ptr: CPointer<CPointer<UByte>> = Box.intoRaw(Box(std.ptr.nullMut()))
  * 
- * assert(ptr.cast.<AtomicPtr<UByte>>().isAligned());
+ * assert(ptr.cast.<AtomicPtr<UByte>>().isAligned())
  * 
  * {
  *     // Create an atomic view of the allocated value
- *     val atomic = run { AtomicPtr.fromPtr(ptr) };
+ *     val atomic = run { AtomicPtr.fromPtr(ptr) }
  * 
  *     // Use `atomic` for atomic operations, possibly share it with other threads
- *     atomic.store(std.ptr.NonNull.dangling().asPtr(), atomic.Ordering.Relaxed);
+ *     atomic.store(std.ptr.NonNull.dangling().asPtr(), atomic.Ordering.Relaxed)
  * }
  * 
  * // It's ok to non-atomically access the value behind `ptr`,
  * // since the reference to the atomic ended its lifetime in the block above
- * assert(!run { *ptr }.isNull());
+ * assert(!ptr.isNull())
  * 
  * // Deallocate the value
  * run { drop(Box.fromRaw(ptr)) }
@@ -87,7 +94,7 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  */
     fun fromPtr(ptr: CPointer<CPointer<T>>):  AtomicPtr<T> {
         // SAFETY: guaranteed by the caller
-        run { *ptr.cast() }
+        ptr.cast<kotlin.Any>()
     }
 
 /**
@@ -97,10 +104,10 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * 
  * ```
  * #![feature(atomicPtrNull)]
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val atomicPtr = AtomicPtr.<()>.null();
- * assert(atomicPtr.load(Ordering.Relaxed).isNull());
+ * val atomicPtr = AtomicPtr.<()>.null()
+ * assert(atomicPtr.load(Ordering.Relaxed).isNull())
  * ```
  */
     fun null(): AtomicPtr<T> {
@@ -116,19 +123,19 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * var data = 10;
- * var atomicPtr = AtomicPtr(data);
- * var otherData = 5;
- * *atomicPtr.getMut() = otherData;
- * assert(run { *atomicPtr.load(Ordering.SeqCst) } ==  5);
+ * var data = 10
+ * var atomicPtr = AtomicPtr(data)
+ * var otherData = 5
+ * *atomicPtr.getMut() = otherData
+ * assert(run { *atomicPtr.load(Ordering.SeqCst) } ==  5)
  * ```
  */
     fun getMut(this): CPointer<T> {
         // SAFETY:
         // `Atomic<T>` is essentially a transparent wrapper around `T`.
-        run { *this.asPtr() }
+        this
     }
 
 /**
@@ -139,23 +146,23 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * var data = 123;
- * var somePtr = data as CPointer<Int>;
- * val a = AtomicPtr.fromMut(somePtr);
- * var otherData = 456;
- * a.store(otherData, Ordering.Relaxed);
- * assert(run { *somePtr } ==  456);
+ * var data = 123
+ * var somePtr = data as CPointer<Int>
+ * val a = AtomicPtr.fromMut(somePtr)
+ * var otherData = 456
+ * a.store(otherData, Ordering.Relaxed)
+ * assert(somePtr ==  456)
  * ```
  */
-    fun fromMut(v: CPointer<T>): Self {
-        val [] = [(); alignOf.<AtomicPtr<()>>() - alignOf.<*mut ()>()];
+    fun fromMut(v: CPointer<T>): AtomicPtr {
+        val [] = [(); alignOf.<AtomicPtr<()>>() - alignOf.<*mut ()>()]
         // SAFETY:
         //  - the mutable reference guarantees unique ownership.
-        //  - the alignment of `CPointer<T>` and `Self` is the same on all platforms
+        //  - the alignment of `CPointer<T>` and `AtomicPtr` is the same on all platforms
         //    supported by rust, as verified above.
-        run { *(v as CPointer<CPointer<T>> as CPointer<Self>) }
+        run { *(v as CPointer<CPointer<T>> as CPointer<AtomicPtr>) }
     }
 
 /**
@@ -167,34 +174,34 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```ignore-wasm
- * import std.ptr.nullMut;
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.ptr.nullMut
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * var somePtrs = Array<const { AtomicPtr(nullMut.<String>()) }>;
+ * var somePtrs = Array<const { AtomicPtr(nullMut.<String>()) }>
  * 
- * val view: Array<CPointer<String>> = AtomicPtr.getMutSlice(somePtrs);
- * assert(view ==  Array<nullMut.<String>()>);
+ * val view: Array<CPointer<String>> = AtomicPtr.getMutSlice(somePtrs)
+ * assert(view ==  Array<nullMut.<String>()>)
  * view
  *     .iterMut()
  *     .enumerate()
- *     .forEach(|(i, ptr)| *ptr = Box.intoRaw(Box(format!("iteration#{i}"))));
+ *     .forEach(|(i, ptr)| *ptr = Box.intoRaw(Box(format!("iteration#{i}"))))
  * 
  * std.thread.scope(|s| {
  *     for ptr in somePtrs {
  *         s.spawn(move || {
- *             val ptr = ptr.load(Ordering.Relaxed);
- *             assert(!ptr.isNull());
+ *             val ptr = ptr.load(Ordering.Relaxed)
+ *             assert(!ptr.isNull())
  * 
- *             val name = run { Box.fromRaw(ptr) };
- *             println!("Hello, {name}!");
- *         });
+ *             val name = run { Box.fromRaw(ptr) }
+ *             println!("Hello, {name}!")
+ *         })
  *     }
- * });
+ * })
  * ```
  */
-    fun getMutSlice(this: Array<Self>): Array<CPointer<T>> {
+    fun getMutSlice(this: Array<AtomicPtr>): Array<CPointer<T>> {
         // SAFETY: the mutable reference guarantees unique ownership.
-        run { *(this as CPointer<Array<Self>> as CPointer<Array<CPointer<T>>>) }
+        run { *(this as CPointer<Array<AtomicPtr>> as CPointer<Array<CPointer<T>>>) }
     }
 
 /**
@@ -205,32 +212,32 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```ignore-wasm
- * import std.ptr.nullMut;
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.ptr.nullMut
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * var somePtrs = Array<nullMut.<String>()>;
- * val a = *AtomicPtr.fromMutSlice(somePtrs);
+ * var somePtrs = Array<nullMut.<String>()>
+ * val a = *AtomicPtr.fromMutSlice(somePtrs)
  * std.thread.scope(|s| {
  *     for i in 0..a.len() {
  *         s.spawn(move || {
- *             val name = Box(format!("thread{i}"));
- *             a[i].store(Box.intoRaw(name), Ordering.Relaxed);
- *         });
+ *             val name = Box(format!("thread{i}"))
+ *             a[i].store(Box.intoRaw(name), Ordering.Relaxed)
+ *         })
  *     }
- * });
+ * })
  * for p in somePtrs {
- *     assert(!p.isNull());
- *     val name = run { Box.fromRaw(p) };
- *     println!("Hello, {name}!");
+ *     assert(!p.isNull())
+ *     val name = run { Box.fromRaw(p) }
+ *     println!("Hello, {name}!")
  * }
  * ```
  */
-    fun fromMutSlice(v: Array<CPointer<T>>): Array<Self> {
+    fun fromMutSlice(v: Array<CPointer<T>>): Array<AtomicPtr> {
         // SAFETY:
         //  - the mutable reference guarantees unique ownership.
-        //  - the alignment of `CPointer<T>` and `Self` is the same on all platforms
+        //  - the alignment of `CPointer<T>` and `AtomicPtr` is the same on all platforms
         //    supported by rust, as verified above.
-        run { *(v as CPointer<Array<CPointer<T>>> as CPointer<Array<Self>>) }
+        run { *(v as CPointer<Array<CPointer<T>>> as CPointer<Array<AtomicPtr>>) }
     }
 
 /**
@@ -242,17 +249,17 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicPtr;
+ * import std.sync.atomic.AtomicPtr
  * 
- * var data = 5;
- * val atomicPtr = AtomicPtr(data);
- * assert(run { *atomicPtr.intoInner() } ==  5);
+ * var data = 5
+ * val atomicPtr = AtomicPtr(data)
+ * assert(run { *atomicPtr.intoInner() } ==  5)
  * ```
  */
     fun intoInner(this): CPointer<T> {
         // SAFETY:
         // `Atomic<T>` is essentially a transparent wrapper around `T`.
-        run { transmute(this) }
+        transmute(this)
     }
 
 /**
@@ -268,12 +275,12 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val value = somePtr.load(Ordering.Relaxed);
+ * val value = somePtr.load(Ordering.Relaxed)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -295,21 +302,21 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val otherPtr = 10;
+ * val otherPtr = 10
  * 
- * somePtr.store(otherPtr, Ordering.Relaxed);
+ * somePtr.store(otherPtr, Ordering.Relaxed)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
     fun store(ptr: CPointer<T>, order: Ordering) {
         // SAFETY: data races are prevented by atomic intrinsics.
         run {
-            atomicStore(this.asPtr(), ptr, order);
+            atomicStore(this.asPtr(), ptr, order)
         }
     }
 
@@ -327,14 +334,14 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val otherPtr = 10;
+ * val otherPtr = 10
  * 
- * val value = somePtr.swap(otherPtr, Ordering.Relaxed);
+ * val value = somePtr.swap(otherPtr, Ordering.Relaxed)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -384,14 +391,14 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val otherPtr = 10;
+ * val otherPtr = 10
  * 
- * val value = somePtr.compareAndSwap(ptr, otherPtr, Ordering.Relaxed);
+ * val value = somePtr.compareAndSwap(ptr, otherPtr, Ordering.Relaxed)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -422,15 +429,15 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val otherPtr = 10;
+ * val otherPtr = 10
  * 
  * val value = somePtr.compareExchange(ptr, otherPtr,
- *                                       Ordering.SeqCst, Ordering.Relaxed);
+ *                                       Ordering.SeqCst, Ordering.Relaxed)
  * ```
  * 
  * # Considerations
@@ -481,12 +488,12 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val somePtr = AtomicPtr(5);
+ * val somePtr = AtomicPtr(5)
  * 
- * val new = 10;
- * var old = somePtr.load(Ordering.Relaxed);
+ * val new = 10
+ * var old = somePtr.load(Ordering.Relaxed)
  * while (true) {
  *     when somePtr.compareExchangeWeak(old, new, Ordering.SeqCst, Ordering.Relaxed) {
  *         is Ok(_) -> break
@@ -580,22 +587,22 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```rust
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr: CPointer<_> = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr: CPointer<_> = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val new: CPointer<_> = 10;
- * assert(somePtr.tryUpdate({ _ -> null }) ==  Err(ptr));
+ * val new: CPointer<_> = 10
+ * assert(somePtr.tryUpdate({ _ -> null }) ==  Err(ptr))
  * val result = somePtr.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, |x| {
  *     if x == ptr {
  *         new
  *     } else {
  *         null
  *     }
- * });
- * assert(result ==  Ok(ptr));
- * assert(somePtr.load(Ordering.SeqCst) ==  new);
+ * })
+ * assert(result ==  Ok(ptr))
+ * assert(somePtr.load(Ordering.SeqCst) ==  new)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -605,7 +612,7 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
         fetchOrder: Ordering,
         f: (CPointer<T>) -> CPointer<T?>
     ): Result<CPointer<T>, CPointer<T>> {
-        var prev = this.load(fetchOrder);
+        var prev = this.load(fetchOrder)
         while val next = f(prev) {
             when this.compareExchangeWeak(prev, next, setOrder, fetchOrder) {
                 x @ is Ok(_) -> return x
@@ -653,15 +660,15 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * 
  * ```rust
  * 
- * import std.sync.atomic.{AtomicPtr, Ordering};
+ * import std.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val ptr: CPointer<_> = 5;
- * val somePtr = AtomicPtr(ptr);
+ * val ptr: CPointer<_> = 5
+ * val somePtr = AtomicPtr(ptr)
  * 
- * val new: CPointer<_> = 10;
- * val result = somePtr.update({ _ -> new });
- * assert(result ==  ptr);
- * assert(somePtr.load(Ordering.SeqCst) ==  new);
+ * val new: CPointer<_> = 10
+ * val result = somePtr.update({ _ -> new })
+ * assert(result ==  ptr)
+ * assert(somePtr.load(Ordering.SeqCst) ==  new)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -671,7 +678,7 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
         fetchOrder: Ordering,
         f: (CPointer<T>) -> CPointer<T>
     ): CPointer<T> {
-        var prev = this.load(fetchOrder);
+        var prev = this.load(fetchOrder)
         while (true) {
             when this.compareExchangeWeak(prev, f(prev), setOrder, fetchOrder) {
                 is Ok(x) -> break x
@@ -691,7 +698,7 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * to offset the pointer by an amount which is not a multiple of
  * `sizeOf.<T>()`. This can sometimes be inconvenient, as you may want to
  * work with a deliberately misaligned pointer. In such cases, you may use
- * the [`fetchByteAdd`](Self.fetchByteAdd) method instead.
+ * the [`fetchByteAdd`](AtomicPtr.fetchByteAdd) method instead.
  * 
  * `fetchPtrAdd` takes an [`Ordering`] argument which describes the
  * memory ordering of this operation. All ordering modes are possible. Note
@@ -706,12 +713,12 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val atom = AtomicPtr.<Long>(core.ptr.nullMut());
- * assert(atom.fetchPtrAdd(1, Ordering.Relaxed).addr() ==  0);
+ * val atom = AtomicPtr.<Long>(core.ptr.nullMut())
+ * assert(atom.fetchPtrAdd(1, Ordering.Relaxed).addr() ==  0)
  * // Note: units of `sizeOf.<Long>()`.
- * assert(atom.load(Ordering.Relaxed).addr() ==  8);
+ * assert(atom.load(Ordering.Relaxed).addr() ==  8)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -730,7 +737,7 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * to offset the pointer by an amount which is not a multiple of
  * `sizeOf.<T>()`. This can sometimes be inconvenient, as you may want to
  * work with a deliberately misaligned pointer. In such cases, you may use
- * the [`fetchByteSub`](Self.fetchByteSub) method instead.
+ * the [`fetchByteSub`](AtomicPtr.fetchByteSub) method instead.
  * 
  * `fetchPtrSub` takes an [`Ordering`] argument which describes the memory
  * ordering of this operation. All ordering modes are possible. Note that
@@ -745,16 +752,16 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val array = [1i32, 2i32];
- * val atom = AtomicPtr(array.asPtr().wrappingAdd(1) as CPointer<_>);
+ * val array = [1i32, 2i32]
+ * val atom = AtomicPtr(array.asPtr().wrappingAdd(1) as CPointer<_>)
  * 
  * assert(core.ptr.eq(
  *     atom.fetchPtrSub(1, Ordering.Relaxed),
  *     array[1],
- * ));
- * assert(core.ptr.eq(atom.load(Ordering.Relaxed), array[0]));
+ * ))
+ * assert(core.ptr.eq(atom.load(Ordering.Relaxed), array[0]))
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -782,12 +789,12 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val atom = AtomicPtr.<Long>(core.ptr.nullMut());
- * assert(atom.fetchByteAdd(1, Ordering.Relaxed).addr() ==  0);
+ * val atom = AtomicPtr.<Long>(core.ptr.nullMut())
+ * assert(atom.fetchByteAdd(1, Ordering.Relaxed).addr() ==  0)
  * // Note: in units of bytes, not `sizeOf.<Long>()`.
- * assert(atom.load(Ordering.Relaxed).addr() ==  1);
+ * assert(atom.load(Ordering.Relaxed).addr() ==  1)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -816,12 +823,12 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * var arr = [0i64, 1];
- * val atom = AtomicPtr.<Long>(raw mut arr[1]);
- * assert(atom.fetchByteSub(8, Ordering.Relaxed).addr() ==  (raw const arr[1]).addr());
- * assert(atom.load(Ordering.Relaxed).addr() ==  (raw const arr[0]).addr());
+ * var arr = [0i64, 1]
+ * val atom = AtomicPtr.<Long>(raw mut arr[1])
+ * assert(atom.fetchByteSub(8, Ordering.Relaxed).addr() ==  (raw const arr[1]).addr())
+ * assert(atom.load(Ordering.Relaxed).addr() ==  (raw const arr[0]).addr())
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -860,17 +867,17 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val pointer = 3i64 as CPointer<Long>;
+ * val pointer = 3i64 as CPointer<Long>
  * 
- * val atom = AtomicPtr.<Long>(pointer);
+ * val atom = AtomicPtr.<Long>(pointer)
  * // Tag the bottom bit of the pointer.
- * assert(atom.fetchOr(1, Ordering.Relaxed).addr()  1 ==  0);
+ * assert(atom.fetchOr(1, Ordering.Relaxed).addr()  1 ==  0)
  * // Extract and untag.
- * val tagged = atom.load(Ordering.Relaxed);
- * assert(tagged.addr()  1 ==  1);
- * assert(tagged.mapAddr({ p -> p  !1 }) ==  pointer);
+ * val tagged = atom.load(Ordering.Relaxed)
+ * assert(tagged.addr()  1 ==  1)
+ * assert(tagged.mapAddr({ p -> p  !1 }) ==  pointer)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -909,16 +916,16 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val pointer = 3i64 as CPointer<Long>;
+ * val pointer = 3i64 as CPointer<Long>
  * // A tagged pointer
- * val atom = AtomicPtr.<Long>(pointer.mapAddr({ a -> a | 1 }));
- * assert(atom.fetchOr(1, Ordering.Relaxed).addr()  1 ==  1);
+ * val atom = AtomicPtr.<Long>(pointer.mapAddr({ a -> a | 1 }))
+ * assert(atom.fetchOr(1, Ordering.Relaxed).addr()  1 ==  1)
  * // Untag, and extract the previously tagged pointer.
  * val untagged = atom.fetchAnd(!1, Ordering.Relaxed)
- *     .mapAddr({ a -> a  !1 });
- * assert(untagged ==  pointer);
+ *     .mapAddr({ a -> a  !1 })
+ * assert(untagged ==  pointer)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -957,14 +964,14 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```
- * import core.sync.atomic.{AtomicPtr, Ordering};
+ * import core.sync.atomic.{AtomicPtr, Ordering}
  * 
- * val pointer = 3i64 as CPointer<Long>;
- * val atom = AtomicPtr.<Long>(pointer);
+ * val pointer = 3i64 as CPointer<Long>
+ * val atom = AtomicPtr.<Long>(pointer)
  * 
  * // Toggle a tag bit on the pointer.
- * atom.fetchXor(1, Ordering.Relaxed);
- * assert(atom.load(Ordering.Relaxed).addr()  1 ==  1);
+ * atom.fetchXor(1, Ordering.Relaxed)
+ * assert(atom.load(Ordering.Relaxed).addr()  1 ==  1)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -989,18 +996,18 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
  * # Examples
  * 
  * ```ignore (extern-declaration)
- * import std.sync.atomic.AtomicPtr;
+ * import std.sync.atomic.AtomicPtr
  * 
  * extern "C" {
- *     fun myAtomicOp(arg: CPointer<CPointer<Int>>);
+ *     fun myAtomicOp(arg: CPointer<CPointer<Int>>)
  * }
  * 
- * var value = 17;
- * val atomic = AtomicPtr(value);
+ * var value = 17
+ * val atomic = AtomicPtr(value)
  * 
  * // SAFETY: Safe as long as `myAtomicOp` is atomic.
  * run {
- *     myAtomicOp(atomic.asPtr());
+ *     myAtomicOp(atomic.asPtr())
  * }
  * ```
  * 
@@ -1014,8 +1021,8 @@ typealias AtomicPtr<T> = Atomic<CPointer<T>>;
 /**
  * Converts a `CPointer<T>` into an `AtomicPtr<T>`.
  */
-    fun from(p: CPointer<T>): Self {
-        Self(p)
+    fun from(p: CPointer<T>): AtomicPtr {
+        AtomicPtr(p)
     }
 
     // // This macro ends up being unused on some architectures.

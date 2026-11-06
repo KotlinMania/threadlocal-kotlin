@@ -1,16 +1,18 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
+import io.github.kotlinmania.threadlocal.compat.CPointer
+import io.github.kotlinmania.threadlocal.compat.Copy
+import io.github.kotlinmania.threadlocal.compat.transmute
+import io.github.kotlinmania.threadlocal.compat.Sized
+import io.github.kotlinmania.threadlocal.compat.AtomicPrimitive
+import io.github.kotlinmania.threadlocal.compat.AO
+
 // slice: source lines 398-408
 //
 // This list should only contain architectures which have word-sized atomic-or/
 // atomic-and instructions but don't natively support byte-sized atomics.
-val EMULATE_ATOMIC_BOOL: Boolean = cfg!(any(
-    targetArch = "riscv32",
-    targetArch = "riscv64",
-    targetArch = "loongarch32",
-    targetArch = "loongarch64"
-));
+val EMULATE_ATOMIC_BOOL: Boolean = false)
 
 
 // slice: source lines 409-427
@@ -22,13 +24,13 @@ val EMULATE_ATOMIC_BOOL: Boolean = cfg!(any(
  * **Note**: This type is only available on platforms that support atomic
  * loads and stores of `UByte`.
  */
-typealias AtomicBool = Atomic<Boolean>;
+typealias AtomicBool = Atomic<Boolean>
 
 /**
  * Creates an `AtomicBool` initialized to `false`.
  */
-    fun default(): Self {
-        Self(false)
+    fun default(): AtomicBool {
+        AtomicBool(false)
     }
 
 // slice: source lines 528-539
@@ -36,7 +38,7 @@ typealias AtomicBool = Atomic<Boolean>;
 /**
  * An [`AtomicBool`] initialized to `false`.
  */
-val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
+val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false)
 
 
 // slice: source lines 540-1497
@@ -46,16 +48,16 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicBool;
+ * import std.sync.atomic.AtomicBool
  * 
- * val atomicTrue = AtomicBool(true);
- * val atomicFalse = AtomicBool(false);
+ * val atomicTrue = AtomicBool(true)
+ * val atomicFalse = AtomicBool(false)
  * ```
  */
     fun new(v: Boolean): AtomicBool {
         // SAFETY:
         // `Atomic<T>` is essentially a transparent wrapper around `T`.
-        run { transmute(v) }
+        transmute(v)
     }
 
 /**
@@ -64,24 +66,24 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{this, AtomicBool};
+ * import std.sync.atomic.{this, AtomicBool}
  * 
  * // Get a pointer to an allocated value
- * val ptr: CPointer<Boolean> = Box.intoRaw(Box(false));
+ * val ptr: CPointer<Boolean> = Box.intoRaw(Box(false))
  * 
- * assert(ptr.cast.<AtomicBool>().isAligned());
+ * assert(ptr.cast.<AtomicBool>().isAligned())
  * 
  * {
  *     // Create an atomic view of the allocated value
- *     val atomic = run { AtomicBool.fromPtr(ptr) };
+ *     val atomic = run { AtomicBool.fromPtr(ptr) }
  * 
  *     // Use `atomic` for atomic operations, possibly share it with other threads
- *     atomic.store(true, atomic.Ordering.Relaxed);
+ *     atomic.store(true, atomic.Ordering.Relaxed)
  * }
  * 
  * // It's ok to non-atomically access the value behind `ptr`,
  * // since the reference to the atomic ended its lifetime in the block above
- * assert(run { *ptr } ==  true);
+ * assert(ptr ==  true)
  * 
  * // Deallocate the value
  * run { drop(Box.fromRaw(ptr)) }
@@ -101,7 +103,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  */
     fun fromPtr(ptr: CPointer<Boolean>):  AtomicBool {
         // SAFETY: guaranteed by the caller
-        run { *ptr.cast() }
+        ptr.cast<kotlin.Any>()
     }
 
 /**
@@ -113,17 +115,17 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * var someBool = AtomicBool(true);
- * assert(*someBool.getMut() ==  true);
- * *someBool.getMut() = false;
- * assert(someBool.load(Ordering.SeqCst) ==  false);
+ * var someBool = AtomicBool(true)
+ * assert(*someBool.getMut() ==  true)
+ * *someBool.getMut() = false
+ * assert(someBool.load(Ordering.SeqCst) ==  false)
  * ```
  */
     fun getMut(this): Boolean {
         // SAFETY: the mutable reference guarantees unique ownership.
-        run { *this.asPtr() }
+        this
     }
 
 /**
@@ -132,18 +134,18 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * var someBool = true;
- * val a = AtomicBool.fromMut(someBool);
- * a.store(false, Ordering.Relaxed);
- * assert(someBool ==  false);
+ * var someBool = true
+ * val a = AtomicBool.fromMut(someBool)
+ * a.store(false, Ordering.Relaxed)
+ * assert(someBool ==  false)
  * ```
  */
-    fun fromMut(v: Boolean): Self {
+    fun fromMut(v: Boolean): AtomicBool {
         // SAFETY: the mutable reference guarantees unique ownership, and
-        // alignment of both `Boolean` and `Self` is 1.
-        run { *(v as CPointer<Boolean> as CPointer<Self>) }
+        // alignment of both `Boolean` and `AtomicBool` is 1.
+        transmute(v)
     }
 
 /**
@@ -155,28 +157,28 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```ignore-wasm
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * var someBools = Array<const { AtomicBool(false) }>;
+ * var someBools = Array<const { AtomicBool(false) }>
  * 
- * val view: Array<Boolean> = AtomicBool.getMutSlice(someBools);
- * assert(view ==  Array<false>);
- * view[..5].copyFromSlice(Array<true>);
+ * val view: Array<Boolean> = AtomicBool.getMutSlice(someBools)
+ * assert(view ==  Array<false>)
+ * view[..5].copyFromSlice(Array<true>)
  * 
  * std.thread.scope(|s| {
  *     for t in someBools[..5] {
- *         s.spawn(move || assert(t.load(Ordering.Relaxed) ==  true));
+ *         s.spawn(move || assert(t.load(Ordering.Relaxed) ==  true))
  *     }
  * 
  *     for f in someBools[5..] {
- *         s.spawn(move || assert(f.load(Ordering.Relaxed) ==  false));
+ *         s.spawn(move || assert(f.load(Ordering.Relaxed) ==  false))
  *     }
- * });
+ * })
  * ```
  */
-    fun getMutSlice(this: Array<Self>): Array<Boolean> {
+    fun getMutSlice(this: Array<AtomicBool>): Array<Boolean> {
         // SAFETY: the mutable reference guarantees unique ownership.
-        run { *(this as CPointer<Array<Self>> as CPointer<Array<Boolean>>) }
+        run { *(this as CPointer<Array<AtomicBool>> as CPointer<Array<Boolean>>) }
     }
 
 /**
@@ -185,22 +187,22 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```rust,ignore-wasm
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * var someBools = Array<false>;
- * val a = *AtomicBool.fromMutSlice(someBools);
+ * var someBools = Array<false>
+ * val a = *AtomicBool.fromMutSlice(someBools)
  * std.thread.scope(|s| {
  *     for i in 0..a.len() {
- *         s.spawn(move || a[i].store(true, Ordering.Relaxed));
+ *         s.spawn(move || a[i].store(true, Ordering.Relaxed))
  *     }
- * });
- * assert(someBools ==  Array<true>);
+ * })
+ * assert(someBools ==  Array<true>)
  * ```
  */
-    fun fromMutSlice(v: Array<Boolean>): Array<Self> {
+    fun fromMutSlice(v: Array<Boolean>): Array<AtomicBool> {
         // SAFETY: the mutable reference guarantees unique ownership, and
-        // alignment of both `Boolean` and `Self` is 1.
-        run { *(v as CPointer<Array<Boolean>> as CPointer<Array<Self>>) }
+        // alignment of both `Boolean` and `AtomicBool` is 1.
+        run { *(v as CPointer<Array<Boolean>> as CPointer<Array<AtomicBool>>) }
     }
 
 /**
@@ -212,10 +214,10 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicBool;
+ * import std.sync.atomic.AtomicBool
  * 
- * val someBool = AtomicBool(true);
- * assert(someBool.intoInner() ==  true);
+ * val someBool = AtomicBool(true)
+ * assert(someBool.intoInner() ==  true)
  * ```
  */
     fun intoInner(this): Boolean {
@@ -223,7 +225,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
         // * `Atomic<T>` is essentially a transparent wrapper around `T`.
         // * all operations on `Atomic<Boolean>` ensure that `T.Storage` remains
         //   a valid `Boolean`.
-        run { transmute(this) }
+        transmute(this)
     }
 
 /**
@@ -239,11 +241,11 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val someBool = AtomicBool(true);
+ * val someBool = AtomicBool(true)
  * 
- * assert(someBool.load(Ordering.Relaxed) ==  true);
+ * assert(someBool.load(Ordering.Relaxed) ==  true)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -266,12 +268,12 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val someBool = AtomicBool(true);
+ * val someBool = AtomicBool(true)
  * 
- * someBool.store(false, Ordering.Relaxed);
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ * someBool.store(false, Ordering.Relaxed)
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -279,7 +281,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
         // SAFETY: any data races are prevented by atomic intrinsics and the raw
         // pointer passed in is valid because we got it from a reference.
         run {
-            atomicStore(this.v.get().cast.<UByte>(), val as UByte, order);
+            atomicStore(this.v.get().cast.<UByte>(), val as UByte, order)
         }
     }
 
@@ -297,12 +299,12 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val someBool = AtomicBool(true);
+ * val someBool = AtomicBool(true)
  * 
- * assert(someBool.swap(false, Ordering.Relaxed) ==  true);
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ * assert(someBool.swap(false, Ordering.Relaxed) ==  true)
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -356,15 +358,15 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val someBool = AtomicBool(true);
+ * val someBool = AtomicBool(true)
  * 
- * assert(someBool.compareAndSwap(true, false, Ordering.Relaxed) ==  true);
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ * assert(someBool.compareAndSwap(true, false, Ordering.Relaxed) ==  true)
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * 
- * assert(someBool.compareAndSwap(true, true, Ordering.Relaxed) ==  false);
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ * assert(someBool.compareAndSwap(true, true, Ordering.Relaxed) ==  false)
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -395,22 +397,22 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val someBool = AtomicBool(true);
+ * val someBool = AtomicBool(true)
  * 
  * assertEq!(someBool.compareExchange(true,
  *                                       false,
  *                                       Ordering.Acquire,
  *                                       Ordering.Relaxed),
- *            Ok(true));
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ *            Ok(true))
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * 
  * assertEq!(someBool.compareExchange(true, true,
  *                                       Ordering.SeqCst,
  *                                       Ordering.Acquire),
- *            Err(false));
- * assert(someBool.load(Ordering.Relaxed) ==  false);
+ *            Err(false))
+ * assert(someBool.load(Ordering.Relaxed) ==  false)
  * ```
  * 
  * # Considerations
@@ -449,7 +451,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
                 (Release, Relaxed) -> Release
                 (_, Release) -> throw IllegalStateException("there is no such thing as a release failure ordering")
                 (Relaxed, Relaxed) -> Relaxed
-            };
+            }
             val old = if current == new {
                 // This is a no-op, but we still need to perform the operation
                 // for memory ordering reasons.
@@ -457,7 +459,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
             } else {
                 // This sets the value to the new one and returns the old one.
                 this.swap(new, order)
-            };
+            }
             if old == current { Ok(old) } else { Err(old) }
         } else {
             // SAFETY: data races are prevented by atomic intrinsics.
@@ -498,12 +500,12 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val val = AtomicBool(false);
+ * val val = AtomicBool(false)
  * 
- * val new = true;
- * var old = val.load(Ordering.Relaxed);
+ * val new = true
+ * var old = val.load(Ordering.Relaxed)
  * while (true) {
  *     when val.compareExchangeWeak(old, new, Ordering.SeqCst, Ordering.Relaxed) {
  *         is Ok(_) -> break
@@ -534,7 +536,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
         failure: Ordering,
     ): Result<Boolean, Boolean> {
         if EMULATE_ATOMIC_BOOL {
-            return this.compareExchange(current, new, success, failure);
+            return this.compareExchange(current, new, success, failure)
         }
 
         // SAFETY: data races are prevented by atomic intrinsics.
@@ -571,19 +573,19 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchAnd(false, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchAnd(false, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchAnd(true, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchAnd(true, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchAnd(false, Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchAnd(false, Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -611,20 +613,20 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchNand(false, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchNand(false, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchNand(true, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) as ULong ==  0);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchNand(true, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) as ULong ==  0)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchNand(false, Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchNand(false, Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -663,19 +665,19 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchOr(false, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchOr(false, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchOr(true, Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchOr(true, Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchOr(false, Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchOr(false, Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -703,19 +705,19 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchXor(false, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchXor(false, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchXor(true, Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchXor(true, Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchXor(false, Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchXor(false, Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -743,15 +745,15 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val foo = AtomicBool(true);
- * assert(foo.fetchNot(Ordering.SeqCst) ==  true);
- * assert(foo.load(Ordering.SeqCst) ==  false);
+ * val foo = AtomicBool(true)
+ * assert(foo.fetchNot(Ordering.SeqCst) ==  true)
+ * assert(foo.load(Ordering.SeqCst) ==  false)
  * 
- * val foo = AtomicBool(false);
- * assert(foo.fetchNot(Ordering.SeqCst) ==  false);
- * assert(foo.load(Ordering.SeqCst) ==  true);
+ * val foo = AtomicBool(false)
+ * assert(foo.fetchNot(Ordering.SeqCst) ==  false)
+ * assert(foo.load(Ordering.SeqCst) ==  true)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -776,15 +778,15 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * 
  * ```ignore (extern-declaration)
  * # fun main() {
- * import std.sync.atomic.AtomicBool;
+ * import std.sync.atomic.AtomicBool
  * 
  * extern "C" {
- *     fun myAtomicOp(arg: CPointer<Boolean>);
+ *     fun myAtomicOp(arg: CPointer<Boolean>)
  * }
  * 
- * var atomic = AtomicBool(true);
+ * var atomic = AtomicBool(true)
  * run {
- *     myAtomicOp(atomic.asPtr());
+ *     myAtomicOp(atomic.asPtr())
  * }
  * # }
  * ```
@@ -851,13 +853,13 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```rust
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val x = AtomicBool(false);
- * assert(x.tryUpdate({ _ -> null }) ==  Err(false));
- * assert(x.tryUpdate({ x -> !x }) ==  Ok(false));
- * assert(x.tryUpdate({ x -> !x }) ==  Ok(true));
- * assert(x.load(Ordering.SeqCst) ==  false);
+ * val x = AtomicBool(false)
+ * assert(x.tryUpdate({ _ -> null }) ==  Err(false))
+ * assert(x.tryUpdate({ x -> !x }) ==  Ok(false))
+ * assert(x.tryUpdate({ x -> !x }) ==  Ok(true))
+ * assert(x.load(Ordering.SeqCst) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -867,7 +869,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
         fetchOrder: Ordering,
         f: (Boolean) -> Boolean?
     ): Result<Boolean, Boolean> {
-        var prev = this.load(fetchOrder);
+        var prev = this.load(fetchOrder)
         while val next = f(prev) {
             when this.compareExchangeWeak(prev, next, setOrder, fetchOrder) {
                 x @ is Ok(_) -> return x
@@ -913,12 +915,12 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * 
  * ```rust
  * 
- * import std.sync.atomic.{AtomicBool, Ordering};
+ * import std.sync.atomic.{AtomicBool, Ordering}
  * 
- * val x = AtomicBool(false);
- * assert(x.update({ x -> !x }) ==  false);
- * assert(x.update({ x -> !x }) ==  true);
- * assert(x.load(Ordering.SeqCst) ==  false);
+ * val x = AtomicBool(false)
+ * assert(x.update({ x -> !x }) ==  false)
+ * assert(x.update({ x -> !x }) ==  true)
+ * assert(x.load(Ordering.SeqCst) ==  false)
  * ```
  */
     // // even without panics, this helps for Miri backtraces
@@ -928,7 +930,7 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
         fetchOrder: Ordering,
         f: (Boolean) -> Boolean
     ): Boolean {
-        var prev = this.load(fetchOrder);
+        var prev = this.load(fetchOrder)
         while (true) {
             when this.compareExchangeWeak(prev, f(prev), setOrder, fetchOrder) {
                 is Ok(x) -> break x
@@ -944,13 +946,13 @@ val ATOMIC_BOOL_INIT: AtomicBool = AtomicBool(false);
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicBool;
- * val atomicBool = AtomicBool.from(true);
+ * import std.sync.atomic.AtomicBool
+ * val atomicBool = AtomicBool.from(true)
  * assert(format!("{atomicBool:?}") ==  "true")
  * ```
  */
-    fun from(b: Boolean): Self {
-        Self(b)
+    fun from(b: Boolean): AtomicBool {
+        AtomicBool(b)
     }
 
 

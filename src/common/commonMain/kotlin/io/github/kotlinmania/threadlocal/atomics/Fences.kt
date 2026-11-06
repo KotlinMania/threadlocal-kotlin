@@ -1,6 +1,13 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
+import io.github.kotlinmania.threadlocal.compat.CPointer
+import io.github.kotlinmania.threadlocal.compat.Copy
+import io.github.kotlinmania.threadlocal.compat.transmute
+import io.github.kotlinmania.threadlocal.compat.Sized
+import io.github.kotlinmania.threadlocal.compat.AtomicPrimitive
+import io.github.kotlinmania.threadlocal.compat.AO
+
 // slice: source lines 4340-4585
 /**
  * - atomic - fence synchronization: an atomic operation with (at least) [`Release`] ordering
@@ -33,7 +40,7 @@ package io.github.kotlinmania.threadlocal.atomics
  *                                |
  *                                |
  *                                -------------> Y  if m.load(Relaxed) == 3 {
- *                                               B      fence(Acquire);
+ *                                               B      fence(Acquire)
  *                                                      ...
  *                                                  }
  * ```
@@ -85,7 +92,7 @@ package io.github.kotlinmania.threadlocal.atomics
  *                                |    |
  *                                |    |
  *                                -------------> Y  if m.load(Relaxed) == 3 {
- *                                     |-------> B      fence(Acquire);
+ *                                     |-------> B      fence(Acquire)
  *                                                      ...
  *                                                  }
  * ```
@@ -114,9 +121,9 @@ package io.github.kotlinmania.threadlocal.atomics
  * # Examples
  * 
  * ```
- * import std.sync.atomic.AtomicBool;
- * import std.sync.atomic.fence;
- * import std.sync.atomic.Ordering;
+ * import std.sync.atomic.AtomicBool
+ * import std.sync.atomic.fence
+ * import std.sync.atomic.Ordering
  * 
  * // A mutual exclusion primitive based on spinlock.
  * pub class Mutex {
@@ -138,11 +145,11 @@ package io.github.kotlinmania.threadlocal.atomics
  *             .isErr()
  *         {}
  *         // This fence synchronizes-with store in `unlock`.
- *         fence(Ordering.Acquire);
+ *         fence(Ordering.Acquire)
  *     }
  * 
  *     pub fun unlock() {
- *         this.flag.store(false, Ordering.Release);
+ *         this.flag.store(false, Ordering.Release)
  *     }
  * }
  * ```
@@ -206,25 +213,25 @@ fun fence(order: Ordering) {
  * release-acquire synchronization pattern (see [`fence`] for an image).
  * 
  * ```
- * import std.sync.atomic.AtomicBool;
- * import std.sync.atomic.Ordering;
- * import std.sync.atomic.compilerFence;
+ * import std.sync.atomic.AtomicBool
+ * import std.sync.atomic.Ordering
+ * import std.sync.atomic.compilerFence
  * 
- * static mut IMPORTANT_VARIABLE: ULong = 0;
- * static IS_READY: AtomicBool = AtomicBool(false);
+ * static mut IMPORTANT_VARIABLE: ULong = 0
+ * static IS_READY: AtomicBool = AtomicBool(false)
  * 
  * fun main() {
- *     run { IMPORTANT_VARIABLE = 42 };
+ *     run { IMPORTANT_VARIABLE = 42 }
  *     // Marks earlier writes as being released with future relaxed stores.
- *     compilerFence(Ordering.Release);
- *     IS_READY.store(true, Ordering.Relaxed);
+ *     compilerFence(Ordering.Release)
+ *     IS_READY.store(true, Ordering.Relaxed)
  * }
  * 
  * fun signalHandler() {
  *     if IS_READY.load(Ordering.Relaxed) {
  *         // Acquires writes that were released with relaxed stores that we read from.
- *         compilerFence(Ordering.Acquire);
- *         assert(run { IMPORTANT_VARIABLE } ==  42);
+ *         compilerFence(Ordering.Acquire)
+ *         assert(run { IMPORTANT_VARIABLE } ==  42)
  *     }
  * }
  * ```
