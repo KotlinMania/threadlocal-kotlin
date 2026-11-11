@@ -185,6 +185,55 @@ KM_ATOMIC_FETCH_OP(i128, max, km_i128_value_t, (prev > operand ? prev : operand)
 KM_ATOMIC_FETCH_OP(i128, min, km_i128_value_t, (prev < operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(u128, umax, km_u128_value_t, (prev > operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(u128, umin, km_u128_value_t, (prev < operand ? prev : operand))
+
+static km_u128_value_t km_atomic_128_join(km_atomic_128_bits_t bits) {
+    return ((km_u128_value_t)bits.high << 64) | (km_u128_value_t)bits.low;
+}
+static km_atomic_128_bits_t km_atomic_128_split(km_u128_value_t value) {
+    km_atomic_128_bits_t bits = { (uint64_t)value, (uint64_t)(value >> 64) };
+    return bits;
+}
+#define KM_ATOMIC_128_BITS_CORE_OPS(suffix, ctype)                             \
+    void km_atomic_##suffix##_init_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value) { \
+        km_atomic_##suffix##_init(cell, (ctype)km_atomic_128_join(value));      \
+    }                                                                         \
+    km_atomic_128_bits_t km_atomic_##suffix##_load_bits(const volatile km_atomic_##suffix##_t* cell, int order) { \
+        return km_atomic_128_split((km_u128_value_t)km_atomic_##suffix##_load(cell, order)); \
+    }                                                                         \
+    void km_atomic_##suffix##_store_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order) { \
+        km_atomic_##suffix##_store(cell, (ctype)km_atomic_128_join(value), order); \
+    }                                                                         \
+    km_atomic_128_bits_t km_atomic_##suffix##_swap_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order) { \
+        return km_atomic_128_split((km_u128_value_t)km_atomic_##suffix##_swap(cell, (ctype)km_atomic_128_join(value), order)); \
+    }                                                                         \
+    bool km_atomic_##suffix##_compare_exchange_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, int success, int failure, km_atomic_128_bits_t* previous) { \
+        ctype witness;                                                        \
+        bool stored = km_atomic_##suffix##_compare_exchange(cell, (ctype)km_atomic_128_join(expected), (ctype)km_atomic_128_join(desired), success, failure, &witness); \
+        *previous = km_atomic_128_split((km_u128_value_t)witness);              \
+        return stored;                                                        \
+    }                                                                         \
+    bool km_atomic_##suffix##_compare_exchange_weak_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, int success, int failure, km_atomic_128_bits_t* previous) { \
+        ctype witness;                                                        \
+        bool stored = km_atomic_##suffix##_compare_exchange_weak(cell, (ctype)km_atomic_128_join(expected), (ctype)km_atomic_128_join(desired), success, failure, &witness); \
+        *previous = km_atomic_128_split((km_u128_value_t)witness);              \
+        return stored;                                                        \
+    }
+#define KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, op)                         \
+    km_atomic_128_bits_t km_atomic_##suffix##_fetch_##op##_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order) { \
+        return km_atomic_128_split((km_u128_value_t)km_atomic_##suffix##_fetch_##op(cell, (ctype)km_atomic_128_join(value), order)); \
+    }
+#define KM_ATOMIC_128_BITS_OPS(suffix, ctype, maxop, minop)                     \
+    KM_ATOMIC_128_BITS_CORE_OPS(suffix, ctype)                                  \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, add)                             \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, sub)                             \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, and)                             \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, or)                              \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, xor)                             \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, nand)                           \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, maxop)                           \
+    KM_ATOMIC_128_BITS_FETCH_OP(suffix, ctype, minop)
+KM_ATOMIC_128_BITS_OPS(i128, km_i128_value_t, max, min)
+KM_ATOMIC_128_BITS_OPS(u128, km_u128_value_t, umax, umin)
 #endif
 
 KM_ATOMIC_FETCH_OP(i8, max, int8_t, (prev > operand ? prev : operand))

@@ -100,12 +100,38 @@ KM_ATOMIC_INT_OPS_DECLS(usize, uintptr_t)
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
 typedef __int128 km_i128_value_t;
 typedef unsigned __int128 km_u128_value_t;
+/* Portable FFI carrier: neither JNI nor Kotlin/Native needs a C __int128
+ * parameter or return convention. Word order is explicit, independent of the
+ * machine's byte order. */
+typedef struct { uint64_t low; uint64_t high; } km_atomic_128_bits_t;
 KM_ATOMIC_INT_OPS_DECLS(i128, km_i128_value_t)
 KM_ATOMIC_INT_OPS_DECLS(u128, km_u128_value_t)
 KM_ATOMIC_ARITH_DECL(i128, max, km_i128_value_t)
 KM_ATOMIC_ARITH_DECL(i128, min, km_i128_value_t)
 KM_ATOMIC_ARITH_DECL(u128, umax, km_u128_value_t)
 KM_ATOMIC_ARITH_DECL(u128, umin, km_u128_value_t)
+
+#define KM_ATOMIC_128_BITS_CORE_DECLS(suffix)                                  \
+    void km_atomic_##suffix##_init_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value); \
+    km_atomic_128_bits_t km_atomic_##suffix##_load_bits(const volatile km_atomic_##suffix##_t* cell, int order); \
+    void km_atomic_##suffix##_store_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order); \
+    km_atomic_128_bits_t km_atomic_##suffix##_swap_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order); \
+    bool km_atomic_##suffix##_compare_exchange_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, int success, int failure, km_atomic_128_bits_t* previous); \
+    bool km_atomic_##suffix##_compare_exchange_weak_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, int success, int failure, km_atomic_128_bits_t* previous);
+#define KM_ATOMIC_128_BITS_FETCH_DECL(suffix, op)                              \
+    km_atomic_128_bits_t km_atomic_##suffix##_fetch_##op##_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order);
+#define KM_ATOMIC_128_BITS_DECLS(suffix, maxop, minop)                          \
+    KM_ATOMIC_128_BITS_CORE_DECLS(suffix)                                      \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, add)                                 \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, sub)                                 \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, and)                                 \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, or)                                  \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, xor)                                 \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, nand)                               \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, maxop)                               \
+    KM_ATOMIC_128_BITS_FETCH_DECL(suffix, minop)
+KM_ATOMIC_128_BITS_DECLS(i128, max, min)
+KM_ATOMIC_128_BITS_DECLS(u128, umax, umin)
 #endif
 
 KM_ATOMIC_ARITH_DECL(i8, max, int8_t)
