@@ -76,6 +76,13 @@ FETCH(ptr, uintptr_t, and, And) FETCH(ptr, uintptr_t, or, Or) FETCH(ptr, uintptr
 static napi_value ptrFetch##name(napi_env env, napi_callback_info info) { ARGS(4); CELL(ptr); BITS(1, value); BITS(2, size); if (!size_exact) { napi_throw_range_error(env, NULL, "Invalid pointee size"); return NULL; } ORDER(3, order, 0); RETURN_BITS((uintptr_t)km_atomic_ptr_fetch_ptr_##op(cell, (uintptr_t)value, (size_t)size, order)); }
 ELEMENT(add, PtrAdd) ELEMENT(sub, PtrSub)
 
+static napi_value raw16Alloc(napi_env env, napi_callback_info info) {
+    ARGS(2); BITS(0, low); BITS(1, high); RETURN_BITS((uintptr_t)km_raw16_alloc(low, high));
+}
+static napi_value raw16Free(napi_env env, napi_callback_info info) {
+    ARGS(1); BITS(0, address); km_raw16_free((void*)(uintptr_t)address); RETURN_VOID();
+}
+
 static napi_value threadFence(napi_env env, napi_callback_info info) { ARGS(1); ORDER(0, order, 4); km_atomic_thread_fence(order); RETURN_VOID(); }
 static napi_value signalFence(napi_env env, napi_callback_info info) { ARGS(1); ORDER(0, order, 4); km_atomic_signal_fence(order); RETURN_VOID(); }
 static napi_value spinLoop(napi_env env, napi_callback_info info) { (void)info; km_atomic_spin_loop(); RETURN_VOID(); }
@@ -131,7 +138,7 @@ static napi_value initialize(napi_env env, napi_value exports) {
         EXPORT_FETCH(bool, And), EXPORT_FETCH(bool, Or), EXPORT_FETCH(bool, Xor), EXPORT_FETCH(bool, Nand),
         EXPORT_CORE(ptr), EXPORT_FETCH(ptr, ByteAdd), EXPORT_FETCH(ptr, ByteSub), EXPORT_FETCH(ptr, PtrAdd), EXPORT_FETCH(ptr, PtrSub),
         EXPORT_FETCH(ptr, And), EXPORT_FETCH(ptr, Or), EXPORT_FETCH(ptr, Xor),
-        EXPORT(threadFence), EXPORT(signalFence), EXPORT(spinLoop)
+        EXPORT(raw16Alloc), EXPORT(raw16Free), EXPORT(threadFence), EXPORT(signalFence), EXPORT(spinLoop)
     };
     CHECK(napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties));
     return exports;

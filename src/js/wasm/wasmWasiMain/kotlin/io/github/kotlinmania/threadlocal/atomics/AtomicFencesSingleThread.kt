@@ -1,14 +1,28 @@
-// port-lint: source tmp/rust_core/sync/atomic.rs
+@file:OptIn(kotlin.wasm.ExperimentalWasmInterop::class)
+
 package io.github.kotlinmania.threadlocal.atomics
 
-// Kotlin JS/Wasm currently exposes no shared Kotlin heap or signal-handler
-// interruption. This backend is single-threaded, matching CommonThreadLocal.
-// There are no cross-thread accesses to order; common code rejects Relaxed.
-// This must be replaced when shared-heap threads become a supported target.
+import kotlin.wasm.WasmImport
+
+@WasmImport("kotlinmania_atomic", "km_atomic_thread_fence")
+private external fun wasmThreadFence(order: Int)
+
+@WasmImport("kotlinmania_atomic", "km_atomic_signal_fence")
+private external fun wasmSignalFence(order: Int)
+
+@WasmImport("kotlinmania_atomic", "km_atomic_spin_loop")
+private external fun wasmSpinLoop()
+
 internal actual fun platformAtomicFence(order: Ordering, compilerOnly: Boolean) {
     check(order != Ordering.Relaxed) { "there is no such thing as a relaxed fence" }
-    if (compilerOnly) return
+    val cOrder =
+        when (order) {
+            Ordering.Relaxed -> 0
+            Ordering.Acquire -> 2
+            Ordering.Release -> 3
+            Ordering.AcqRel -> 4
+            Ordering.SeqCst -> 5
+        }
+    if (compilerOnly) wasmSignalFence(cOrder) else wasmThreadFence(cOrder)
 }
-
-// Rust permits spin_loop to be a no-op on architectures without a hint.
-internal actual fun platformAtomicSpinLoop() = Unit
+internal actual fun platformAtomicSpinLoop() = wasmSpinLoop()

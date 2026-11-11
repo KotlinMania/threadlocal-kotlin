@@ -300,3 +300,10 @@ JNIEXPORT void JNICALL
 Java_io_github_kotlinmania_threadlocal_atomics_AtomicNativeLibrary_pin(JNIEnv* env, jclass owner) {
     if (km_atomic_library_owner == NULL) km_atomic_library_owner = (jclass)(*env)->NewGlobalRef(env, owner);
 }
+
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_raw16Alloc(JNIEnv* env, jclass clazz, jlong low, jlong high) {
+    (void)env; (void)clazz; return (jlong)(uintptr_t)km_raw16_alloc((uint64_t)low, (uint64_t)high);
+}
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_raw16Free(JNIEnv* env, jclass clazz, jlong address) {
+    (void)env; (void)clazz; km_raw16_free((void*)(uintptr_t)address);
+}

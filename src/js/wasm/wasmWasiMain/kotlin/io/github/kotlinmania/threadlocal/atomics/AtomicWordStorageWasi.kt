@@ -1,10 +1,27 @@
-@file:OptIn(kotlin.wasm.unsafe.UnsafeWasmMemoryApi::class)
+@file:OptIn(kotlin.wasm.ExperimentalWasmInterop::class)
 
 package io.github.kotlinmania.threadlocal.atomics
 
-import kotlin.wasm.unsafe.Pointer
+import kotlin.wasm.WasmImport
 
-internal actual fun atomicWordStorage(kind: AtomicWordKind, initial: Long): AtomicWordStorage = ManagedAtomicWordStorage(initial)
+@WasmImport("kotlinmania_atomic", "km_wasm_allocate")
+private external fun wasmAllocate(kind: Int, initial: Long): Int
+
+@WasmImport("kotlinmania_atomic", "km_wasm_release")
+private external fun wasmRelease(kind: Int, address: Int)
+
+@WasmImport("kotlinmania_atomic", "km_wasm_load")
+private external fun wasmLoad(kind: Int, address: Int): Long
+
+@WasmImport("kotlinmania_atomic", "km_wasm_store")
+private external fun wasmStore(kind: Int, address: Int, value: Long)
+
+@WasmImport("kotlinmania_atomic", "km_wasm_compare")
+private external fun wasmCompare(kind: Int, address: Int, expected: Long, desired: Long): Long
+
+internal actual fun atomicWordStorage(kind: AtomicWordKind, initial: Long): AtomicWordStorage =
+    WasiAtomicWordStorage(kind, wasmAllocate(kind.ordinal, initial).toUInt().toLong(), true)
+
 internal actual fun atomicWordView(kind: AtomicWordKind, address: Long): AtomicWordStorage {
     require(address > 0L && address <= UInt.MAX_VALUE.toLong())
     val alignment =
@@ -15,36 +32,25 @@ internal actual fun atomicWordView(kind: AtomicWordKind, address: Long): AtomicW
             else -> 4
         }
     require(address % alignment == 0L) { "Misaligned atomic address" }
-    return WasiAtomicWordStorage(kind, address)
+    return WasiAtomicWordStorage(kind, address, false)
 }
 
 private class WasiAtomicWordStorage(
     private val kind: AtomicWordKind,
-    override val address: Long,
+    private var pointer: Long,
+    private val owned: Boolean,
 ) : AtomicWordStorage {
-    private val pointer get() = Pointer(address.toUInt())
-    override fun close() = Unit
-    override fun load(): Long =
-        when (kind) {
-            AtomicWordKind.I8 -> pointer.loadByte().toLong()
-            AtomicWordKind.U8, AtomicWordKind.BOOL -> pointer.loadByte().toUByte().toLong()
-            AtomicWordKind.I16 -> pointer.loadShort().toLong()
-            AtomicWordKind.U16 -> pointer.loadShort().toUShort().toLong()
-            AtomicWordKind.I32, AtomicWordKind.ISIZE -> pointer.loadInt().toLong()
-            AtomicWordKind.U32, AtomicWordKind.USIZE, AtomicWordKind.PTR -> pointer.loadInt().toUInt().toLong()
-            AtomicWordKind.I64, AtomicWordKind.U64 -> pointer.loadLong()
-        }
-    override fun store(value: Long) {
-        when (kind) {
-            AtomicWordKind.I8, AtomicWordKind.U8, AtomicWordKind.BOOL -> pointer.storeByte(value.toByte())
-            AtomicWordKind.I16, AtomicWordKind.U16 -> pointer.storeShort(value.toShort())
-            AtomicWordKind.I32, AtomicWordKind.U32, AtomicWordKind.ISIZE, AtomicWordKind.USIZE, AtomicWordKind.PTR -> pointer.storeInt(value.toInt())
-            AtomicWordKind.I64, AtomicWordKind.U64 -> pointer.storeLong(value)
+    init {
+        check(pointer != 0L) { "C11 Wasm atomic allocation failed" }
+    }
+    override val address: Long get() = pointer.also { check(it != 0L) { "Atomic storage is closed" } }
+    override fun close() {
+        if (owned && pointer != 0L) {
+            wasmRelease(kind.ordinal, pointer.toInt())
+            pointer = 0L
         }
     }
-    override fun compareAndExchange(expected: Long, desired: Long): Long {
-        val previous = load()
-        if (previous == expected) store(desired)
-        return previous
-    }
+    override fun load(): Long = wasmLoad(kind.ordinal, address.toInt())
+    override fun store(value: Long) = wasmStore(kind.ordinal, address.toInt(), value)
+    override fun compareAndExchange(expected: Long, desired: Long): Long = wasmCompare(kind.ordinal, address.toInt(), expected, desired)
 }

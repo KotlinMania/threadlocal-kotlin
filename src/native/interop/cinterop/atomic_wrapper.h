@@ -195,4 +195,7 @@ km_atomic_128_bits_t km_atomic_wide_fetch(int is_signed, void* cell, int operati
 
 size_t km_atomic_wide_size(void);
 size_t km_atomic_wide_align(void);
+/* Ordinary repr(align(16)) storage is available independently of atomic CAS16. */
+void* km_raw16_alloc(uint64_t low, uint64_t high);
+void km_raw16_free(void* pointer);
 #endif

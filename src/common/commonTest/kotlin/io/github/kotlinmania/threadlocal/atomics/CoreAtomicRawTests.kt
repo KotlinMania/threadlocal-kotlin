@@ -36,7 +36,7 @@ public class CoreAtomicRawTests {
             val value: Atomic128Bits,
         )
         val layout = AtomicWideLayout<Tagme>(false, { it.value }, { Tagme(it) })
-        val tagme = Atomic(Tagme(Atomic128Bits.unsigned(1000uL)), layout)
+        val tagme = AlignedValue16(Tagme(Atomic128Bits.unsigned(1000uL)), layout)
         val ptr = tagme.asPtr()
         val atom = AtomicPtr.new(ptr)
         val maskTag = 0b1111uL

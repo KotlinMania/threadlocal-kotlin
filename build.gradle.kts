@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.gradle.targets.web.nodejs.BaseNodeJsRootExtension
 import org.jetbrains.kotlin.gradle.targets.web.yarn.BaseYarnRootExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
+import java.util.Base64
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -1338,6 +1339,62 @@ if (wasmWasiTestPreopens.isNotEmpty()) {
                 hostRoot.get().asFile,
                 wasmWasiTestPreopens,
             )
+        }
+    }
+}
+
+// One production C11 backend is shared by browser and WASI FFI adapters.
+val atomicWasmDirectory = layout.buildDirectory.dir("atomic-wasm")
+val atomicWasmLlvm =
+    providers.gradleProperty("project.atomicWasm.llvmBin").orElse(
+        projectKonanDataDirectory.map { VerificationSupport.resolveKonanLlvmBin(it) },
+    )
+val compileAtomicWasm =
+    tasks.register("compileAtomicWasm") {
+        inputs.dir("src/wasm/atomic-runtime")
+        inputs.files("src/native/interop/cinterop/atomic_wrapper.c", "src/native/interop/cinterop/atomic_wrapper.h")
+        inputs.property("llvmBin", atomicWasmLlvm)
+        outputs.dir(atomicWasmDirectory)
+        doLast { VerificationSupport.compileAtomicWasm(project, atomicWasmDirectory.get().asFile, atomicWasmLlvm.get()) }
+    }
+kotlin.sourceSets.named("commonMain") {
+    kotlin.srcDir(compileAtomicWasm.map { atomicWasmDirectory.get().dir("kotlin") })
+}
+
+// Expose the same runtime and loader to consumers, not only the test launcher.
+tasks.matching { it.name == "wasmWasiProcessResources" || it.name == "wasmWasiTestProcessResources" }.configureEach {
+    dependsOn(compileAtomicWasm)
+}
+kotlin.sourceSets.named("wasmWasiMain") {
+    resources.srcDir(compileAtomicWasm.map { atomicWasmDirectory.get().dir("runtime") })
+}
+tasks.named<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>("wasmWasiNodeTest") {
+    dependsOn(compileAtomicWasm)
+    doFirst {
+        @OptIn(ExperimentalWasmDsl::class)
+        val binary =
+            compilation.binaries
+                .filterIsInstance<org.jetbrains.kotlin.gradle.targets.js.ir.ExecutableWasm>()
+                .single { it.mode == org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsBinaryMode.DEVELOPMENT }
+
+        @OptIn(ExperimentalWasmDsl::class)
+        val wasmFile = binary.mainWasmFile.get().asFile
+        val loader = wasmFile.resolveSibling(wasmFile.nameWithoutExtension + ".mjs")
+        val original = loader.readText()
+        val call = "new WebAssembly.Instance(wasmModule, wasi.getImportObject())"
+        if (original.contains(call)) {
+            val bytes =
+                Base64.getEncoder().encodeToString(
+                    atomicWasmDirectory
+                        .get()
+                        .file("atomic-runtime.wasm")
+                        .asFile
+                        .readBytes(),
+                )
+            val imports = "{ ...wasi.getImportObject(), kotlinmania_atomic: new WebAssembly.Instance(new WebAssembly.Module(Buffer.from('$bytes', 'base64')), {}).exports }"
+            loader.writeText(original.replace(call, "new WebAssembly.Instance(wasmModule, $imports)"))
+        } else {
+            check(original.contains("kotlinmania_atomic")) { "WASI launcher changed; actual C11 imports must be installed explicitly" }
         }
     }
 }

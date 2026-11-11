@@ -12,6 +12,10 @@ internal object AtomicMemoryJni {
         AtomicNativeLibrary.load()
     }
 
+    @JvmStatic external fun raw16Alloc(low: Long, high: Long): Long
+
+    @JvmStatic external fun raw16Free(address: Long)
+
     @JvmStatic external fun i8Alloc(value: Byte): Long
 
     @JvmStatic external fun i8Free(address: Long)

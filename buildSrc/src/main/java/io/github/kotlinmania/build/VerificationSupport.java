@@ -62,6 +62,40 @@ public final class VerificationSupport {
         }
     }
 
+    /** Build the production C11 Wasm memory backend, not a test simulation. */
+    public static void compileAtomicWasm(Project project, File directory, String llvmBin) {
+        directory.mkdirs();
+        String clang = llvmBin.isEmpty() ? "clang" : new File(llvmBin, "clang").getAbsolutePath();
+        String lld = llvmBin.isEmpty() ? "lld" : new File(llvmBin, "lld").getAbsolutePath();
+        File root = project.getProjectDir();
+        File runtime = new File(root, "src/wasm/atomic-runtime");
+        File interop = new File(root, "src/native/interop/cinterop");
+        ExecOperations exec = execOps(project);
+        List<String> objects = new ArrayList<>();
+        for (File source : List.of(new File(runtime, "allocator.c"), new File(runtime, "bridge.c"), new File(interop, "atomic_wrapper.c"))) {
+            File object = new File(directory, source.getName().replace(".c", ".o"));
+            exec.exec(spec -> spec.commandLine(clang, "--target=wasm32", "-std=c11", "-O2", "-ffreestanding", "-nostdlib", "-matomics", "-mbulk-memory", "-DKM_WASM_RUNTIME", "-Wall", "-Wextra", "-Werror", "-I" + new File(runtime, "include"), "-I" + interop, "-c", source.getAbsolutePath(), "-o", object.getAbsolutePath())).assertNormalExitValue();
+            objects.add(object.getAbsolutePath());
+        }
+        List<String> command = new ArrayList<>(List.of(lld, "-flavor", "wasm", "--no-entry", "--export-memory", "--shared-memory", "--max-memory=2147483648", "--initial-memory=131072"));
+        for (String name : List.of("km_wasm_allocate", "km_wasm_load", "km_wasm_store", "km_wasm_release", "km_wasm_compare", "km_wasm_wide_action", "km_wasm_result_word", "km_wasm_result_free", "km_raw16_alloc", "km_raw16_free", "km_atomic_thread_fence", "km_atomic_signal_fence", "km_atomic_spin_loop")) command.add("--export=" + name);
+        command.addAll(objects);
+        File wasm = new File(directory, "atomic-runtime.wasm");
+        command.addAll(List.of("-o", wasm.getAbsolutePath()));
+        exec.exec(spec -> spec.commandLine(command)).assertNormalExitValue();
+        try {
+            String encoded = Base64.getEncoder().encodeToString(Files.readAllBytes(wasm.toPath()));
+            File packaged = new File(directory, "runtime");
+            packaged.mkdirs();
+            Files.copy(wasm.toPath(), new File(packaged, "atomic-runtime.wasm").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(new File(runtime, "wasi-loader.mjs").toPath(), new File(packaged, "atomic-runtime-loader.mjs").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+            File kotlin = new File(directory, "kotlin/io/github/kotlinmania/threadlocal/atomics/AtomicWasmBinary.kt");
+            kotlin.getParentFile().mkdirs();
+            Files.writeString(kotlin.toPath(), "package io.github.kotlinmania.threadlocal.atomics\n\ninternal const val atomicWasmBinary: String = \"" + encoded + "\"\n");
+        } catch (IOException error) { throw new GradleException("Cannot package actual atomic Wasm module", error); }
+    }
+
     public static void compileMacroLayoutWasm(
             Project project,
             File macroLayoutCSource,

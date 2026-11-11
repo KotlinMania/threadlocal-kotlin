@@ -336,6 +336,7 @@ void km_atomic_spin_loop(void) {
 #endif
 }
 
+#if !defined(KM_WASM_RUNTIME)
 /* thread_local/src/thread_id.rs: lowest-first ID recycling with an OS TLS
  * destructor. A live thread owns its guard until the OS invokes destruction. */
 #ifdef _WIN32
@@ -437,6 +438,8 @@ uint64_t km_thread_id_get(void) {
     return guard->id;
 }
 
+#endif
+
 int km_atomic_has_128(void) {
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
     return 1;
@@ -518,3 +521,10 @@ size_t km_atomic_wide_align(void) {
     return 0;
 #endif
 }
+
+void* km_raw16_alloc(uint64_t low, uint64_t high) {
+    uint64_t* storage = km_atomic_allocate_storage(16, 16);
+    if (storage) { storage[0] = low; storage[1] = high; }
+    return storage;
+}
+void km_raw16_free(void* pointer) { km_atomic_release_storage(pointer); }
