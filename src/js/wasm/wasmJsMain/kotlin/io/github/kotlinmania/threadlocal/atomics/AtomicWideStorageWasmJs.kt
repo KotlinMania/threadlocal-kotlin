@@ -2,6 +2,7 @@
 
 package io.github.kotlinmania.threadlocal.atomics
 
+import org.rustlang.core.result.Result
 import kotlin.js.toJsReference
 
 private fun wideAvailable(): Boolean = js("{ return typeof globalThis.__kotlinmaniaAtomic.u128Alloc === 'function'; }")
@@ -53,10 +54,10 @@ private class WasmNapiAtomicWideStorage(
         check(!closed)
         wideStore(suffix, pointer, value.low.toString(), value.high.toString())
     }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> {
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> {
         check(!closed)
         val result = wideCompare(suffix, pointer, expected.low.toString(), expected.high.toString(), desired.low.toString(), desired.high.toString()).split(':')
-        return AtomicResult(result.bits(), result[2] == "1")
+        return atomicResult(result.bits(), result[2] == "1")
     }
     override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits {
         check(!closed)

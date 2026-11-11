@@ -2,6 +2,8 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
 
 /** Two-word, little-significance-first carrier for the 128-bit atomic ABI. */
@@ -31,7 +33,7 @@ internal interface AtomicWideStorage : AutoCloseable {
     val address: Long?
     fun load(): Atomic128Bits
     fun store(value: Atomic128Bits)
-    fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits>
+    fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits>
     fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits
 }
 
@@ -68,19 +70,19 @@ internal class ManagedAtomicWideStorage(
     override fun store(value: Atomic128Bits) {
         this.value.store(value)
     }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> {
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> {
         while (true) {
             val previous = value.load()
-            if (previous != expected) return AtomicResult(previous, false)
-            if (value.compareAndSet(previous, desired)) return AtomicResult(previous, true)
+            if (previous != expected) return atomicResult(previous, false)
+            if (value.compareAndSet(previous, desired)) return atomicResult(previous, true)
         }
     }
     override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits {
         var previous = load()
         while (true) {
             val result = compare(previous, wideTransform(previous, value, operation, signed))
-            if (result.success) return result.value
-            previous = result.value
+            if (result.isOk()) return result.unwrapOrElse { it }
+            previous = result.unwrapOrElse { it }
         }
     }
 }
@@ -129,25 +131,27 @@ public class AtomicI128 internal constructor(
     }
     public fun getMut(): AtomicWideMutableValue = AtomicWideMutableValue(cell)
     public fun asPtr(): CPointer<Atomic128Bits> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = AtomicWideLayouts.i128)
-    public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): AtomicResult<Atomic128Bits> {
+    public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
         return cell.compare(current, new)
     }
-    public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): AtomicResult<Atomic128Bits> = compareExchange(current, new, success, failure)
-    public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits?): AtomicResult<Atomic128Bits> {
+    public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> = compareExchange(current, new, success, failure)
+    public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = transform(previous) ?: return AtomicResult(previous, false)
+            val selected = transform(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits?): AtomicResult<Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder, transform).value
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
     public fun swap(value: Atomic128Bits, order: Ordering): Atomic128Bits = update(order, Ordering.Relaxed) { value }
     public fun fetchAdd(value: Atomic128Bits, order: Ordering): Atomic128Bits {
         strongestFailureOrdering(order)
@@ -226,25 +230,27 @@ public class AtomicU128 internal constructor(
     }
     public fun getMut(): AtomicWideMutableValue = AtomicWideMutableValue(cell)
     public fun asPtr(): CPointer<Atomic128Bits> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = AtomicWideLayouts.u128)
-    public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): AtomicResult<Atomic128Bits> {
+    public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
         return cell.compare(current, new)
     }
-    public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): AtomicResult<Atomic128Bits> = compareExchange(current, new, success, failure)
-    public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits?): AtomicResult<Atomic128Bits> {
+    public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> = compareExchange(current, new, success, failure)
+    public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = transform(previous) ?: return AtomicResult(previous, false)
+            val selected = transform(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits?): AtomicResult<Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder, transform).value
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
     public fun swap(value: Atomic128Bits, order: Ordering): Atomic128Bits = update(order, Ordering.Relaxed) { value }
     public fun fetchAdd(value: Atomic128Bits, order: Ordering): Atomic128Bits {
         strongestFailureOrdering(order)

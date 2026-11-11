@@ -23,6 +23,7 @@ kotlinx-benchmark = { id = "org.jetbrains.kotlinx.benchmark", version.ref = "kot
 kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
 
 [libraries]
+rust-lang-core-values-kmp = { module = "io.github.kotlinmania:rust-lang-core-values-kmp", version = "0.1.0-SNAPSHOT" }
 rust-lang-runtime-kmp = { module = "io.github.kotlinmania:rust-lang-runtime-kmp", version = "0.1.0-SNAPSHOT" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
@@ -44,4 +45,4 @@ threadlocal-kotlin-commonTest = [
   "kotlinx-coroutines-core",
 ]
 
-threadlocal-kotlin-commonApi = ["rust-lang-runtime-kmp"]
+threadlocal-kotlin-commonApi = ["rust-lang-runtime-kmp", "rust-lang-core-values-kmp"]

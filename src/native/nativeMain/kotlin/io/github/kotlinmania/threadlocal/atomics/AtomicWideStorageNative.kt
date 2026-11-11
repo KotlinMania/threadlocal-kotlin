@@ -4,6 +4,7 @@ package io.github.kotlinmania.threadlocal.atomics
 
 import atomic.cinterop.*
 import kotlinx.cinterop.*
+import org.rustlang.core.result.Result
 import kotlin.native.ref.createCleaner
 
 private fun Atomic128Bits.cBits(): CValue<km_atomic_128_bits_t> =
@@ -55,12 +56,12 @@ private class NativeAtomicWideStorage(
     }
     override fun load(): Atomic128Bits = withOwner { km_atomic_wide_load(sign, pointer).bits() }
     override fun store(value: Atomic128Bits) = withOwner { km_atomic_wide_store(sign, pointer, value.cBits()) }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> =
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> =
         withOwner {
             memScoped {
                 val previous = alloc<km_atomic_128_bits_t>()
                 val stored = km_atomic_wide_compare_exchange(sign, pointer, expected.cBits(), desired.cBits(), previous.ptr)
-                AtomicResult(Atomic128Bits(previous.low, previous.high), stored)
+                atomicResult(Atomic128Bits(previous.low, previous.high), stored)
             }
         }
     override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits = withOwner { km_atomic_wide_fetch(sign, pointer, operation, value.cBits()).bits() }

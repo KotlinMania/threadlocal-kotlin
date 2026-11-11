@@ -82,5 +82,6 @@ rootProject.name = providers.gradleProperty("project.name").get()
 includeBuild("../rust-lang-kotlin") {
     dependencySubstitution {
         substitute(module("io.github.kotlinmania:rust-lang-runtime-kmp")).using(project(":rust-lang-runtime-kmp"))
+        substitute(module("io.github.kotlinmania:rust-lang-core-values-kmp")).using(project(":rust-lang-core-values-kmp"))
     }
 }

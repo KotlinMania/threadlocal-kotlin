@@ -2,6 +2,7 @@
 
 package io.github.kotlinmania.threadlocal.atomics
 
+import org.rustlang.core.result.Result
 import kotlin.wasm.WasmImport
 
 @WasmImport("kotlinmania_atomic", "km_raw16_alloc")
@@ -42,19 +43,19 @@ private class WasiAtomicWideStorage(
             pointer = 0
         }
     }
-    private fun action(operation: Int, value: Atomic128Bits, expected: Atomic128Bits = Atomic128Bits.unsigned(0uL)): AtomicResult<Atomic128Bits> {
+    private fun action(operation: Int, value: Atomic128Bits, expected: Atomic128Bits = Atomic128Bits.unsigned(0uL)): Result<Atomic128Bits, Atomic128Bits> {
         val result = wideAction(address.toInt(), operation, if (signed) 1 else 0, value.low.toLong(), value.high.toLong(), expected.low.toLong(), expected.high.toLong())
         check(result != 0) { "Atomic result allocation failed" }
         try {
-            return AtomicResult(Atomic128Bits(resultWord(result, 0).toULong(), resultWord(result, 1).toULong()), resultWord(result, 2) != 0L)
+            return atomicResult(Atomic128Bits(resultWord(result, 0).toULong(), resultWord(result, 1).toULong()), resultWord(result, 2) != 0L)
         } finally {
             resultFree(result)
         }
     }
-    override fun load(): Atomic128Bits = action(0, Atomic128Bits.unsigned(0uL)).value
+    override fun load(): Atomic128Bits = action(0, Atomic128Bits.unsigned(0uL)).unwrapOrElse { it }
     override fun store(value: Atomic128Bits) {
         action(1, value)
     }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> = action(2, desired, expected)
-    override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits = action(operation + 3, value).value
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> = action(2, desired, expected)
+    override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits = action(operation + 3, value).unwrapOrElse { it }
 }

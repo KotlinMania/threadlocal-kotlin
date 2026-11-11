@@ -2,6 +2,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.core.result.Result
 
 private fun <T> CPointer<T>.atomicLayout(): AtomicLayout<T> = checkNotNull(layout) { "A typed atomic layout is required for raw-memory access" }
 
@@ -24,22 +25,22 @@ public fun <T> atomicLoad(dst: CPointer<T>, order: Ordering): T {
     return layout.decode(atomicWordView(layout.kind, dst.address).load())
 }
 
-public fun <T> atomicCompareExchange(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): AtomicResult<T> {
+public fun <T> atomicCompareExchange(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): Result<T, T> {
     checkAtomicFailureOrdering(failure)
     strongestFailureOrdering(success)
     val wide = dst.wideLayout
     if (wide != null) {
         val result = atomicWideView(wide.signed, dst.address).compare(wide.encode(old), wide.encode(new))
-        return AtomicResult(wide.decode(result.value), result.success)
+        return result.map(wide.decode).mapErr(wide.decode)
     }
     val layout = dst.atomicLayout()
     val expected = layout.encode(old)
     val previous = atomicWordView(layout.kind, dst.address).compareAndExchange(expected, layout.encode(new))
     val value = layout.decode(previous)
-    return AtomicResult(value, layout.encode(value) == expected)
+    return atomicResult(value, layout.encode(value) == expected)
 }
 
-public fun <T> atomicCompareExchangeWeak(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): AtomicResult<T> =
+public fun <T> atomicCompareExchangeWeak(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): Result<T, T> =
     atomicCompareExchange(dst, old, new, success, failure)
 
 private inline fun <T> atomicUpdate(dst: CPointer<T>, order: Ordering, transform: (Long) -> Long): T {
@@ -63,8 +64,8 @@ public fun <T> atomicSwap(dst: CPointer<T>, value: T, order: Ordering): T {
         var previous = storage.load()
         while (true) {
             val result = storage.compare(previous, wide.encode(value))
-            if (result.success) return wide.decode(previous)
-            previous = result.value
+            if (result.isOk()) return wide.decode(previous)
+            previous = result.unwrapOrElse { it }
         }
     }
     return atomicUpdate(dst, order) { dst.atomicLayout().encode(value) }

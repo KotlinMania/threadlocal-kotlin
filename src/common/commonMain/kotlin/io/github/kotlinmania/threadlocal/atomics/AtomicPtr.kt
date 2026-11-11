@@ -2,12 +2,9 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
-
-/** A present Rust Option<*mut T>, whose pointer value may itself be null. */
-public data class AtomicPointerValue<T>(
-    public val value: CPointer<T>?,
-)
 
 public class AtomicPtr<T> internal constructor(
     internal val cell: AtomicUsize,
@@ -113,9 +110,9 @@ public class AtomicPtr<T> internal constructor(
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchange(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): AtomicResult<CPointer<T>?> {
+    public fun compareExchange(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): Result<CPointer<T>?, CPointer<T>?> {
         val result = cell.compareExchange(current?.address?.toULong() ?: 0uL, new?.address?.toULong() ?: 0uL, success, failure)
-        return AtomicResult(pointer(result.value), result.success)
+        return result.map(::pointer).mapErr(::pointer)
     }
 
     /**
@@ -151,7 +148,7 @@ public class AtomicPtr<T> internal constructor(
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchangeWeak(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): AtomicResult<CPointer<T>?> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): Result<CPointer<T>?, CPointer<T>?> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the pointer if the current value is the same as the `current` value.
@@ -192,7 +189,7 @@ public class AtomicPtr<T> internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: CPointer<T>?, new: CPointer<T>?, order: Ordering): CPointer<T>? = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: CPointer<T>?, new: CPointer<T>?, order: Ordering): CPointer<T>? = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -233,21 +230,23 @@ public class AtomicPtr<T> internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> AtomicPointerValue<T>?): AtomicResult<CPointer<T>?> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> Option<CPointer<T>?>): Result<CPointer<T>?, CPointer<T>?> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
-            val result = compareExchangeWeak(previous, next.value, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
+            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
     /**
      * An alias for [AtomicPtr.tryUpdate].
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> AtomicPointerValue<T>?): AtomicResult<CPointer<T>?> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> Option<CPointer<T>?>): Result<CPointer<T>?, CPointer<T>?> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -284,7 +283,7 @@ public class AtomicPtr<T> internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? = tryUpdate(setOrder, fetchOrder) { AtomicPointerValue(f(it)) }.value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Offsets the pointer's address by adding `val` *bytes*, returning the

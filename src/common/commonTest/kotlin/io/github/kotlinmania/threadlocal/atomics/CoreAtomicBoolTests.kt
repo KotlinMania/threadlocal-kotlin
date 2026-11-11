@@ -2,6 +2,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.atomics.Ordering.SeqCst
+import org.rustlang.core.result.Result
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -13,10 +14,10 @@ public class CoreAtomicBoolTests {
     @Test
     public fun bool() {
         val a = AtomicBool.new(false)
-        check(a.compareExchange(false, true, SeqCst, SeqCst) == AtomicResult(false, true))
-        check(a.compareExchange(false, true, SeqCst, SeqCst) == AtomicResult(true, false))
+        check(a.compareExchange(false, true, SeqCst, SeqCst) == Result.Ok<Boolean, Boolean>(false))
+        check(a.compareExchange(false, true, SeqCst, SeqCst) == Result.Err<Boolean, Boolean>(true))
         a.store(false, SeqCst)
-        check(a.compareExchange(false, true, SeqCst, SeqCst) == AtomicResult(false, true))
+        check(a.compareExchange(false, true, SeqCst, SeqCst) == Result.Ok<Boolean, Boolean>(false))
     }
 
     @Test

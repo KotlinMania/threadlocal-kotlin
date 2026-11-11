@@ -3,10 +3,13 @@ package io.github.kotlinmania.threadlocal.cached
 
 import io.github.kotlinmania.threadlocal.IntoIter
 import io.github.kotlinmania.threadlocal.IterMut
-import io.github.kotlinmania.threadlocal.MutableReference
 import io.github.kotlinmania.threadlocal.SizeHint
 import io.github.kotlinmania.threadlocal.ThreadLocal
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.RustMutReference
+import org.rustlang.runtime.RustReference
 
 /**
  * Wrapper around [ThreadLocal].
@@ -16,7 +19,7 @@ import org.rustlang.runtime.RustDrop
  */
 public class CachedThreadLocal<T>(
     public var inner: ThreadLocal<T>,
-) : Iterable<MutableReference<T>>,
+) : Iterable<RustMutReference<T>>,
     RustDrop {
     override fun rustDrop() = inner.rustDrop()
     public constructor() : this(ThreadLocal.new())
@@ -25,20 +28,20 @@ public class CachedThreadLocal<T>(
     /**
      * Returns the element for the current thread, if it exists.
      */
-    public fun get(): T? = this.inner.get()
+    public fun get(): Option<RustReference<T>> = this.inner.get()
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
      * exist.
      */
-    public fun getOr(create: () -> T): T = this.inner.getOr(create)
+    public fun getOr(create: () -> T): RustReference<T> = this.inner.getOr(create)
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
      * exist. If `create` fails, that error is returned and no element is
      * added.
      */
-    public fun getOrTry(create: () -> Result<T>): Result<T> = this.inner.getOrTry(create)
+    public fun <E> getOrTry(create: () -> Result<T, E>): Result<RustReference<T>, E> = this.inner.getOrTry(create)
 
     /**
      * Returns a mutable iterator over the local values of all threads.
@@ -65,7 +68,7 @@ public class CachedThreadLocal<T>(
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr(defaultTFn)
 
     override fun toString(): String = inner.toString()
 
@@ -88,10 +91,10 @@ public class CachedThreadLocal<T>(
  */
 public class CachedIterMut<T>(
     public val inner: IterMut<T>,
-) : Iterator<MutableReference<T>> {
-    public operator fun iterator(): Iterator<MutableReference<T>> = this
+) : Iterator<RustMutReference<T>> {
+    public operator fun iterator(): Iterator<RustMutReference<T>> = this
     override fun hasNext(): Boolean = inner.hasNext()
-    override fun next(): MutableReference<T> {
+    override fun next(): RustMutReference<T> {
         if (!inner.hasNext()) throw NoSuchElementException()
         return inner.next()
     }

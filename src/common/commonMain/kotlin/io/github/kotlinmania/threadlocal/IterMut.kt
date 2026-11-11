@@ -1,6 +1,8 @@
 package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.Ordering
+import org.rustlang.runtime.RustFieldReference
+import org.rustlang.runtime.RustMutReference
 
 /**
  * Mutable iterator over the contents of a `ThreadLocal`.
@@ -8,11 +10,11 @@ import io.github.kotlinmania.threadlocal.atomics.Ordering
 public class IterMut<T> internal constructor(
     internal val threadLocal: ThreadLocal<T>,
     internal val raw: RawIter = RawIter.new(),
-) : Iterator<MutableReference<T>> {
+) : Iterator<RustMutReference<T>> {
     private var pending: Entry<T>? = null
     private var exhausted = false
 
-    public operator fun iterator(): Iterator<MutableReference<T>> = this
+    public operator fun iterator(): Iterator<RustMutReference<T>> = this
 
     override fun hasNext(): Boolean {
         threadLocal.requireLive()
@@ -23,11 +25,11 @@ public class IterMut<T> internal constructor(
         return !exhausted
     }
 
-    override fun next(): MutableReference<T> {
+    override fun next(): RustMutReference<T> {
         if (!hasNext()) throw NoSuchElementException()
         val entry = checkNotNull(pending)
         pending = null
-        return MutableReference(
+        return RustFieldReference(
             {
                 threadLocal.requireLive()
                 check(entry.present.load(Ordering.Relaxed))
@@ -36,8 +38,9 @@ public class IterMut<T> internal constructor(
             { data ->
                 threadLocal.requireLive()
                 check(entry.present.load(Ordering.Relaxed))
-                entry.write(data)
+                entry.value.store(Entry.Value(data))
             },
+            threadLocal,
         )
     }
 

@@ -2,6 +2,8 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
 
 public class AtomicI8 internal constructor(
@@ -103,12 +105,12 @@ public class AtomicI8 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: Byte, new: Byte, success: Ordering, failure: Ordering): AtomicResult<Byte> {
+    public fun compareExchange(current: Byte, new: Byte, success: Ordering, failure: Ordering): Result<Byte, Byte> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toByte(), previous == current.toLong())
+        return atomicResult((previous).toByte(), previous == current.toLong())
     }
 
     /**
@@ -131,7 +133,7 @@ public class AtomicI8 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: Byte, new: Byte, success: Ordering, failure: Ordering): AtomicResult<Byte> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Byte, new: Byte, success: Ordering, failure: Ordering): Result<Byte, Byte> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -172,7 +174,7 @@ public class AtomicI8 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Byte, new: Byte, order: Ordering): Byte = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Byte, new: Byte, order: Ordering): Byte = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -208,14 +210,16 @@ public class AtomicI8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte?): AtomicResult<Byte> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Option<Byte>): Result<Byte, Byte> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -223,7 +227,7 @@ public class AtomicI8 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte?): AtomicResult<Byte> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Option<Byte>): Result<Byte, Byte> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -258,7 +262,7 @@ public class AtomicI8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -512,12 +516,12 @@ public class AtomicU8 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: UByte, new: UByte, success: Ordering, failure: Ordering): AtomicResult<UByte> {
+    public fun compareExchange(current: UByte, new: UByte, success: Ordering, failure: Ordering): Result<UByte, UByte> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toUByte(), previous == current.toLong())
+        return atomicResult((previous).toUByte(), previous == current.toLong())
     }
 
     /**
@@ -540,7 +544,7 @@ public class AtomicU8 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: UByte, new: UByte, success: Ordering, failure: Ordering): AtomicResult<UByte> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: UByte, new: UByte, success: Ordering, failure: Ordering): Result<UByte, UByte> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -581,7 +585,7 @@ public class AtomicU8 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: UByte, new: UByte, order: Ordering): UByte = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: UByte, new: UByte, order: Ordering): UByte = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -617,14 +621,16 @@ public class AtomicU8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte?): AtomicResult<UByte> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> Option<UByte>): Result<UByte, UByte> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -632,7 +638,7 @@ public class AtomicU8 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte?): AtomicResult<UByte> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> Option<UByte>): Result<UByte, UByte> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -667,7 +673,7 @@ public class AtomicU8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -921,12 +927,12 @@ public class AtomicI16 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: Short, new: Short, success: Ordering, failure: Ordering): AtomicResult<Short> {
+    public fun compareExchange(current: Short, new: Short, success: Ordering, failure: Ordering): Result<Short, Short> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toShort(), previous == current.toLong())
+        return atomicResult((previous).toShort(), previous == current.toLong())
     }
 
     /**
@@ -949,7 +955,7 @@ public class AtomicI16 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: Short, new: Short, success: Ordering, failure: Ordering): AtomicResult<Short> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Short, new: Short, success: Ordering, failure: Ordering): Result<Short, Short> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -990,7 +996,7 @@ public class AtomicI16 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Short, new: Short, order: Ordering): Short = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Short, new: Short, order: Ordering): Short = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -1026,14 +1032,16 @@ public class AtomicI16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short?): AtomicResult<Short> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Option<Short>): Result<Short, Short> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -1041,7 +1049,7 @@ public class AtomicI16 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short?): AtomicResult<Short> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Option<Short>): Result<Short, Short> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -1076,7 +1084,7 @@ public class AtomicI16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1330,12 +1338,12 @@ public class AtomicU16 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: UShort, new: UShort, success: Ordering, failure: Ordering): AtomicResult<UShort> {
+    public fun compareExchange(current: UShort, new: UShort, success: Ordering, failure: Ordering): Result<UShort, UShort> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toUShort(), previous == current.toLong())
+        return atomicResult((previous).toUShort(), previous == current.toLong())
     }
 
     /**
@@ -1358,7 +1366,7 @@ public class AtomicU16 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: UShort, new: UShort, success: Ordering, failure: Ordering): AtomicResult<UShort> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: UShort, new: UShort, success: Ordering, failure: Ordering): Result<UShort, UShort> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -1399,7 +1407,7 @@ public class AtomicU16 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: UShort, new: UShort, order: Ordering): UShort = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: UShort, new: UShort, order: Ordering): UShort = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -1435,14 +1443,16 @@ public class AtomicU16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort?): AtomicResult<UShort> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> Option<UShort>): Result<UShort, UShort> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -1450,7 +1460,7 @@ public class AtomicU16 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort?): AtomicResult<UShort> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> Option<UShort>): Result<UShort, UShort> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -1485,7 +1495,7 @@ public class AtomicU16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1739,12 +1749,12 @@ public class AtomicI32 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: Int, new: Int, success: Ordering, failure: Ordering): AtomicResult<Int> {
+    public fun compareExchange(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toInt(), previous == current.toLong())
+        return atomicResult((previous).toInt(), previous == current.toLong())
     }
 
     /**
@@ -1767,7 +1777,7 @@ public class AtomicI32 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): AtomicResult<Int> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): Result<Int, Int> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -1808,7 +1818,7 @@ public class AtomicI32 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Int, new: Int, order: Ordering): Int = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Int, new: Int, order: Ordering): Int = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -1844,14 +1854,16 @@ public class AtomicI32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): AtomicResult<Int> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Option<Int>): Result<Int, Int> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -1859,7 +1871,7 @@ public class AtomicI32 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): AtomicResult<Int> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Option<Int>): Result<Int, Int> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -1894,7 +1906,7 @@ public class AtomicI32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2148,12 +2160,12 @@ public class AtomicU32 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: UInt, new: UInt, success: Ordering, failure: Ordering): AtomicResult<UInt> {
+    public fun compareExchange(current: UInt, new: UInt, success: Ordering, failure: Ordering): Result<UInt, UInt> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toUInt(), previous == current.toLong())
+        return atomicResult((previous).toUInt(), previous == current.toLong())
     }
 
     /**
@@ -2176,7 +2188,7 @@ public class AtomicU32 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: UInt, new: UInt, success: Ordering, failure: Ordering): AtomicResult<UInt> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: UInt, new: UInt, success: Ordering, failure: Ordering): Result<UInt, UInt> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -2217,7 +2229,7 @@ public class AtomicU32 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: UInt, new: UInt, order: Ordering): UInt = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: UInt, new: UInt, order: Ordering): UInt = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -2253,14 +2265,16 @@ public class AtomicU32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt?): AtomicResult<UInt> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> Option<UInt>): Result<UInt, UInt> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -2268,7 +2282,7 @@ public class AtomicU32 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt?): AtomicResult<UInt> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> Option<UInt>): Result<UInt, UInt> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -2303,7 +2317,7 @@ public class AtomicU32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2557,12 +2571,12 @@ public class AtomicI64 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
+    public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): Result<Long, Long> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current, new)
-        return AtomicResult(previous, previous == current)
+        return atomicResult(previous, previous == current)
     }
 
     /**
@@ -2585,7 +2599,7 @@ public class AtomicI64 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): Result<Long, Long> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -2626,7 +2640,7 @@ public class AtomicI64 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -2662,14 +2676,16 @@ public class AtomicI64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -2677,7 +2693,7 @@ public class AtomicI64 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -2712,7 +2728,7 @@ public class AtomicI64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2966,12 +2982,12 @@ public class AtomicU64 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
+    public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): Result<ULong, ULong> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(current.toLong(), new.toLong())
-        return AtomicResult((previous).toULong(), previous == current.toLong())
+        return atomicResult((previous).toULong(), previous == current.toLong())
     }
 
     /**
@@ -2994,7 +3010,7 @@ public class AtomicU64 internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): Result<ULong, ULong> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -3035,7 +3051,7 @@ public class AtomicU64 internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -3071,14 +3087,16 @@ public class AtomicU64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -3086,7 +3104,7 @@ public class AtomicU64 internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -3121,7 +3139,7 @@ public class AtomicU64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3375,12 +3393,12 @@ public class AtomicIsize internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
+    public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): Result<Long, Long> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(normalizeAtomicIsize(current), normalizeAtomicIsize(new))
-        return AtomicResult(normalizeAtomicIsize(previous), previous == normalizeAtomicIsize(current))
+        return atomicResult(normalizeAtomicIsize(previous), previous == normalizeAtomicIsize(current))
     }
 
     /**
@@ -3403,7 +3421,7 @@ public class AtomicIsize internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): Result<Long, Long> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -3444,7 +3462,7 @@ public class AtomicIsize internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -3480,14 +3498,16 @@ public class AtomicIsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -3495,7 +3515,7 @@ public class AtomicIsize internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -3530,7 +3550,7 @@ public class AtomicIsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3784,12 +3804,12 @@ public class AtomicUsize internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
+    public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): Result<ULong, ULong> {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(normalizeAtomicUsize(current).toLong(), normalizeAtomicUsize(new).toLong())
-        return AtomicResult(normalizeAtomicUsize((previous).toULong()), previous == normalizeAtomicUsize(current).toLong())
+        return atomicResult(normalizeAtomicUsize((previous).toULong()), previous == normalizeAtomicUsize(current).toLong())
     }
 
     /**
@@ -3812,7 +3832,7 @@ public class AtomicUsize internal constructor(
      * **Note**: This method is only available on platforms that support atomic operations on
      *
      */
-    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): Result<ULong, ULong> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -3853,7 +3873,7 @@ public class AtomicUsize internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -3889,14 +3909,16 @@ public class AtomicUsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
@@ -3904,7 +3926,7 @@ public class AtomicUsize internal constructor(
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -3939,7 +3961,7 @@ public class AtomicUsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Adds to the current value, returning the previous value.

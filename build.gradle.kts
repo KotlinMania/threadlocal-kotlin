@@ -1398,3 +1398,12 @@ tasks.named<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>("wasmWa
         }
     }
 }
+
+// The portable Rust value/reference sources keep their own validators enabled.
+tasks.named("check") {
+    dependsOn(gradle.includedBuild("rust-lang-kotlin").task(":rust-lang-core-values-kmp:ktlintCheck"))
+    dependsOn(gradle.includedBuild("rust-lang-kotlin").task(":rust-lang-core-values-kmp:allTests"))
+    dependsOn(gradle.includedBuild("rust-lang-kotlin").task(":rust-lang-core-values-kmp:detekt"))
+    dependsOn(gradle.includedBuild("rust-lang-kotlin").task(":rust-lang-runtime-kmp:ktlintCheck"))
+    dependsOn(gradle.includedBuild("rust-lang-kotlin").task(":rust-lang-runtime-kmp:detekt"))
+}

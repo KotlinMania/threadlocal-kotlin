@@ -6,7 +6,7 @@ import io.github.kotlinmania.threadlocal.atomics.Ordering
 import org.rustlang.runtime.RustDrop
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun makeCreate(): () -> ULong {
     val count = AtomicUsize.new(0uL)
@@ -18,15 +18,15 @@ public class LibInlineTests {
     public fun sameThread() {
         val create = makeCreate()
         val local = ThreadLocal.new<ULong>()
-        assertNull(local.get())
-        assertEquals("ThreadLocal { local_data: null }", local.toString())
+        assertTrue(local.get().isNone())
+        assertEquals("ThreadLocal { local_data: None }", local.toString())
         repeat(3) {
-            assertEquals(0uL, local.getOr(create))
-            assertEquals(0uL, local.get())
+            assertEquals(0uL, local.getOr(create).read())
+            assertEquals(0uL, local.get().unwrap().read())
         }
-        assertEquals("ThreadLocal { local_data: 0 }", local.toString())
+        assertEquals("ThreadLocal { local_data: Some(0) }", local.toString())
         local.clear()
-        assertNull(local.get())
+        assertTrue(local.get().isNone())
     }
 
     // different_thread, iter and miri_iter_soundness_check use OS threads in the target CrossThreadTest suites.
@@ -68,6 +68,7 @@ public class LibInlineTests {
             local
                 .iter()
                 .next()
+                .read()
                 .count
                 .load(Ordering.Relaxed) == 0uL,
         )

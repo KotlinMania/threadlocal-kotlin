@@ -9,7 +9,11 @@ package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.AtomicUsize
 import io.github.kotlinmania.threadlocal.atomics.Ordering
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.RustFieldReadReference
+import org.rustlang.runtime.RustReference
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 
@@ -29,10 +33,10 @@ public class ThreadLocal<T> internal constructor(
      * but is never more.
      */
     internal var values: AtomicUsize,
-) : Iterable<T>,
+) : Iterable<RustReference<T>>,
     RustDrop {
     public constructor() : this(List(BUCKETS) { AtomicReference(null) }, AtomicUsize.new(0uL))
-    override fun iterator(): kotlin.collections.Iterator<T> = this.iter().iterator()
+    override fun iterator(): kotlin.collections.Iterator<RustReference<T>> = this.iter().iterator()
 
     private val ownership = AtomicInt(1)
 
@@ -53,21 +57,20 @@ public class ThreadLocal<T> internal constructor(
 
     public fun drop() {
         if (ownership.exchange(0) == 0) return
-        // Free each non-null bucket
-        for (bucket in this.buckets) {
-            val bucketPtr = bucket.exchange(null)
-            if ((bucketPtr == null)) {
-                continue
+        try {
+            for (bucket in buckets) {
+                val entries = bucket.exchange(null) ?: continue
+                deallocateBucket(entries)
             }
-            deallocateBucket(bucketPtr)
+        } finally {
+            values.close()
         }
-        values.close()
     }
 
     /**
      * Returns the element for the current thread, if it exists.
      */
-    public fun get(): T? {
+    public fun get(): Option<RustReference<T>> {
         requireLive()
         return getInner(
             io.github.kotlinmania.threadlocal
@@ -79,39 +82,41 @@ public class ThreadLocal<T> internal constructor(
      * Returns the element for the current thread, or creates it if it doesn't
      * exist.
      */
-    public fun getOr(create: () -> T): T = this.getOrTry({ Result.success(create()) }).getOrThrow()
+    public fun getOr(create: () -> T): RustReference<T> = getOrTry<Nothing> { Result.Ok(create()) }.unwrap()
 
-    /**
-     * Returns the element for the current thread, or creates it if it doesn't
-     * exist. If `create` fails, that error is returned and no element is
-     * added.
-     */
-    public fun getOrTry(create: () -> Result<T>): Result<T> {
+    /** A failed factory returns its original E and does not insert a value. */
+    public fun <E> getOrTry(create: () -> Result<T, E>): Result<RustReference<T>, E> {
         requireLive()
         val thread =
             io.github.kotlinmania.threadlocal
                 .get()
-        val entry = buckets[thread.bucket].load()?.get(thread.index.toInt())
-        if (entry != null && entry.present.load(Ordering.Relaxed)) return Result.success(entry.read())
-        return Result.success(this.insert(thread, create().getOrElse { return Result.failure(it) }))
+        when (val current = getInner(thread)) {
+            is Option.Some -> return Result.Ok(current.unwrap())
+            is Option.None -> Unit
+        }
+        return when (val created = create()) {
+            is Result.Ok -> Result.Ok(insert(thread, created.unwrap()))
+            is Result.Err -> Result.Err(created.unwrapErr())
+        }
     }
 
-    internal fun getInner(thread: Thread): T? {
-        val bucketPtr = this.buckets[thread.bucket].load()
-        if ((bucketPtr == null)) {
-            return null
-        }
-        return run {
-            val entry = bucketPtr[thread.index.toInt()]
-            if (entry.present.load(Ordering.Relaxed)) {
+    private fun borrow(entry: Entry<T>): RustReference<T> =
+        RustFieldReadReference(
+            {
+                requireLive()
+                check(entry.present.load(Ordering.Relaxed))
                 entry.read()
-            } else {
-                null
-            }
-        }
+            },
+            this,
+        )
+
+    internal fun getInner(thread: Thread): Option<RustReference<T>> {
+        val bucket = buckets[thread.bucket].load() ?: return Option.None()
+        val entry = bucket[thread.index.toInt()]
+        return if (entry.present.load(Ordering.Relaxed)) Option.Some(borrow(entry)) else Option.None()
     }
 
-    internal fun insert(thread: Thread, data: T): T {
+    internal fun insert(thread: Thread, data: T): RustReference<T> {
         requireLive()
         val bucketAtomicPtr = buckets[thread.bucket]
         var bucket = bucketAtomicPtr.load()
@@ -125,7 +130,7 @@ public class ThreadLocal<T> internal constructor(
         entry.write(data)
         entry.present.store(true, Ordering.Release)
         values.fetchAdd(1uL, Ordering.Release)
-        return data
+        return borrow(entry)
     }
 
     /**
@@ -175,7 +180,7 @@ public class ThreadLocal<T> internal constructor(
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr(defaultTFn)
 
     override fun toString(): String = "ThreadLocal { local_data: ${this.get()} }"
 

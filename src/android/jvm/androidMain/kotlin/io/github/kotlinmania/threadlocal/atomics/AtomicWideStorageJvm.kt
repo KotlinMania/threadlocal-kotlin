@@ -1,5 +1,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
+import org.rustlang.core.result.Result
+
 internal object AtomicWideJni {
     init {
         AtomicNativeLibrary.load()
@@ -62,9 +64,9 @@ private class JniAtomicWideStorage(
     override fun store(value: Atomic128Bits) {
         AtomicWideJni.store(signed, address, value.low.toLong(), value.high.toLong(), this)
     }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> {
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> {
         val result = AtomicWideJni.compare(signed, address, expected.low.toLong(), expected.high.toLong(), desired.low.toLong(), desired.high.toLong(), this)
-        return AtomicResult(result.bits(), result[2] != 0L)
+        return atomicResult(result.bits(), result[2] != 0L)
     }
     override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits = AtomicWideJni.fetch(signed, address, operation, value.low.toLong(), value.high.toLong(), this).bits()
 }

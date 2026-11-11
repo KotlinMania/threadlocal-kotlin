@@ -48,8 +48,8 @@ public class Atomic<T> private constructor(
         var previous = cell.load()
         while (true) {
             val result = cell.compare(previous, wide.encode(value))
-            if (result.success) return wide.decode(previous)
-            previous = result.value
+            if (result.isOk()) return wide.decode(previous)
+            previous = result.unwrapOrElse { it }
         }
     }
 

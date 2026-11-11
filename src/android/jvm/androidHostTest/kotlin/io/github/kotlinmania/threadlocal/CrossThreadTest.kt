@@ -10,7 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Mirrors the Rust crate's `different_thread`, `iter`, and
@@ -29,23 +29,23 @@ class CrossThreadTest {
         runBlocking {
             val create = makeCreate()
             val local = ThreadLocal<Int>()
-            assertNull(local.get())
-            assertEquals(0, local.getOr { create() })
-            assertEquals(0, local.get())
+            assertTrue(local.get().isNone())
+            assertEquals(0, local.getOr { create() }.read())
+            assertEquals(0, local.get().unwrap().read())
 
             val other = newSingleThreadContext("threadlocal-android-different-thread")
             try {
                 withContext(other) {
-                    assertNull(local.get())
-                    assertEquals(1, local.getOr { create() })
-                    assertEquals(1, local.get())
+                    assertTrue(local.get().isNone())
+                    assertEquals(1, local.getOr { create() }.read())
+                    assertEquals(1, local.get().unwrap().read())
                 }
             } finally {
                 other.close()
             }
 
-            assertEquals(0, local.get())
-            assertEquals(0, local.getOr { create() })
+            assertEquals(0, local.get().unwrap().read())
+            assertEquals(0, local.getOr { create() }.read())
         }
 
     @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
@@ -73,6 +73,7 @@ class CrossThreadTest {
                 local
                     .iter()
                     .asSequence()
+                    .map { it.read() }
                     .toMutableList()
                     .also { it.sort() }
             assertEquals(listOf(1, 2, 3), sortedFromIter)

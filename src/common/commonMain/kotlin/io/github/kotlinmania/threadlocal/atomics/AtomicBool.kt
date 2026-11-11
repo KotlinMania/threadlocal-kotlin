@@ -2,6 +2,8 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.core.option.Option
+import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
 
 public class AtomicBool internal constructor(
@@ -112,11 +114,11 @@ public class AtomicBool internal constructor(
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchange(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): AtomicResult<Boolean> {
+    public fun compareExchange(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): Result<Boolean, Boolean> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
         val previous = cell.compareAndExchange(if (current) 1L else 0L, if (new) 1L else 0L) != 0L
-        return AtomicResult(previous, previous == current)
+        return atomicResult(previous, previous == current)
     }
 
     /**
@@ -151,7 +153,7 @@ public class AtomicBool internal constructor(
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchangeWeak(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): AtomicResult<Boolean> = compareExchange(current, new, success, failure)
+    public fun compareExchangeWeak(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): Result<Boolean, Boolean> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the [bool] if the current value is the same as the `current` value.
@@ -192,7 +194,7 @@ public class AtomicBool internal constructor(
      * is used in a loop.
      *
      */
-    public fun compareAndSwap(current: Boolean, new: Boolean, order: Ordering): Boolean = compareExchange(current, new, order, strongestFailureOrdering(order)).value
+    public fun compareAndSwap(current: Boolean, new: Boolean, order: Ordering): Boolean = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -232,21 +234,23 @@ public class AtomicBool internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean?): AtomicResult<Boolean> {
+    public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Option<Boolean>): Result<Boolean, Boolean> {
         checkAtomicFailureOrdering(fetchOrder)
         var previous = load(fetchOrder)
         while (true) {
-            val next = f(previous) ?: return AtomicResult(previous, false)
+            val selected = f(previous)
+            if (selected is Option.None) return Result.Err(previous)
+            val next = selected.unwrap()
             val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.success) return result
-            previous = result.value
+            if (result.isOk()) return result
+            previous = result.unwrapOrElse { it }
         }
     }
 
     /**
      * An alias for [AtomicBool.tryUpdate].
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean?): AtomicResult<Boolean> = tryUpdate(setOrder, fetchOrder, f)
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Option<Boolean>): Result<Boolean, Boolean> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -281,7 +285,7 @@ public class AtomicBool internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean = tryUpdate(setOrder, fetchOrder, f).value
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
 
     /**
      * Logical "and" with a boolean value.

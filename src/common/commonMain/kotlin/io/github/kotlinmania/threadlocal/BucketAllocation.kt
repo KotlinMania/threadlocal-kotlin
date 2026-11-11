@@ -6,5 +6,10 @@ internal fun <T> allocateBucket(size: ULong): Array<Entry<T>> {
 }
 
 internal fun <T> deallocateBucket(bucket: Array<Entry<T>>) {
-    for (entry in bucket) entry.drop()
+    var index = 0
+    try {
+        while (index < bucket.size) bucket[index++].drop()
+    } finally {
+        while (index < bucket.size) bucket[index++].drop()
+    }
 }

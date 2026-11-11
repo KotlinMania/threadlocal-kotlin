@@ -38,35 +38,9 @@ public interface UncheckedResultExt<T, E> {
     public fun uncheckedUnwrapErr(): E
 }
 
-public fun <T> T?.uncheckedUnwrap(): T =
-    when (this) {
-        null -> unreachableUnchecked()
-        else -> {
-            val x = this
-            x
-        }
-    }
-
-public fun <T> T?.uncheckedUnwrapNone() {
-    if (this != null) {
-        unreachableUnchecked()
-    }
+public fun <T> org.rustlang.core.option.Option<T>.uncheckedUnwrap(): T = unwrapUnchecked()
+public fun <T> org.rustlang.core.option.Option<T>.uncheckedUnwrapNone() {
+    check(isNone()) { "invalid unchecked_unwrap_none precondition" }
 }
-
-public fun <T> Result<T>.uncheckedUnwrapOk(): T =
-    if (this.isSuccess) {
-        val x = this.getOrThrow()
-        x
-    } else {
-        unreachableUnchecked()
-    }
-
-public fun <T> Result<T>.uncheckedUnwrapErr(): Throwable =
-    if (this.isSuccess) {
-        unreachableUnchecked()
-    } else {
-        val e = this.exceptionOrNull()!!
-        e
-    }
-
-private fun unreachableUnchecked(): Nothing = error("Unreachable state")
+public fun <T, E> org.rustlang.core.result.Result<T, E>.uncheckedUnwrapOk(): T = unwrapUnchecked()
+public fun <T, E> org.rustlang.core.result.Result<T, E>.uncheckedUnwrapErr(): E = unwrapErrUnchecked()

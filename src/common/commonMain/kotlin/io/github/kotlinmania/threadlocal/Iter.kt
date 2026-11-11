@@ -1,16 +1,19 @@
 package io.github.kotlinmania.threadlocal
 
+import org.rustlang.runtime.RustFieldReadReference
+import org.rustlang.runtime.RustReference
+
 /**
  * Iterator over the contents of a `ThreadLocal`.
  */
 public class Iter<T> internal constructor(
     internal val threadLocal: ThreadLocal<T>,
     internal val raw: RawIter = RawIter.new(),
-) : Iterator<T> {
+) : Iterator<RustReference<T>> {
     private var pending: Entry<T>? = null
     private var exhausted = false
 
-    public operator fun iterator(): Iterator<T> = this
+    public operator fun iterator(): Iterator<RustReference<T>> = this
 
     override fun hasNext(): Boolean {
         threadLocal.requireLive()
@@ -21,11 +24,14 @@ public class Iter<T> internal constructor(
         return !exhausted
     }
 
-    override fun next(): T {
+    override fun next(): RustReference<T> {
         if (!hasNext()) throw NoSuchElementException()
         val entry = checkNotNull(pending)
         pending = null
-        return entry.read()
+        return RustFieldReadReference({
+            threadLocal.requireLive()
+            entry.read()
+        }, threadLocal)
     }
 
     public fun sizeHint(): SizeHint {

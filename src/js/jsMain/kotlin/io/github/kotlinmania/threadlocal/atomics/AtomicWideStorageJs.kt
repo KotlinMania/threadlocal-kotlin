@@ -1,5 +1,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
+import org.rustlang.core.result.Result
+
 private fun wideBigint(low: String, high: String): dynamic = js("(BigInt(high) << BigInt(64)) | BigInt(low)")
 private fun wideLow(value: dynamic): String = js("BigInt.asUintN(64, value).toString()")
 private fun wideHigh(value: dynamic): String = js("BigInt.asUintN(64, value >> BigInt(64)).toString()")
@@ -49,10 +51,10 @@ private class NapiAtomicWideStorage(
         check(!closed)
         nativeAtomicAddon[suffix + "Store"](pointer, value.bigint(), 5)
     }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): AtomicResult<Atomic128Bits> {
+    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> {
         check(!closed)
         val result = nativeAtomicAddon[suffix + "CompareExchange"](pointer, expected.bigint(), desired.bigint(), 5, 5, false)
-        return AtomicResult(wideBits(result[0]), result[1].unsafeCast<Boolean>())
+        return atomicResult(wideBits(result[0]), result[1].unsafeCast<Boolean>())
     }
     override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits {
         check(!closed)
