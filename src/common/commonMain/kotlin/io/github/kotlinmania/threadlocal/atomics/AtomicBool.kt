@@ -5,6 +5,7 @@ import io.github.kotlinmania.threadlocal.compat.CPointer
 import org.rustlang.core.option.Option
 import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.rustDropValue
 
 public class AtomicBool internal constructor(
     internal val cell: AtomicWordStorage,
@@ -235,15 +236,19 @@ public class AtomicBool internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Option<Boolean>): Result<Boolean, Boolean> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -285,7 +290,12 @@ public class AtomicBool internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Logical "and" with a boolean value.

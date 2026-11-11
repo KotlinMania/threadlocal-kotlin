@@ -5,6 +5,7 @@ import io.github.kotlinmania.threadlocal.compat.CPointer
 import org.rustlang.core.option.Option
 import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.rustDropValue
 
 public class AtomicI8 internal constructor(
     internal val cell: AtomicWordStorage,
@@ -211,15 +212,19 @@ public class AtomicI8 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Option<Byte>): Result<Byte, Byte> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -262,7 +267,12 @@ public class AtomicI8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -622,15 +632,19 @@ public class AtomicU8 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> Option<UByte>): Result<UByte, UByte> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -673,7 +687,12 @@ public class AtomicU8 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1033,15 +1052,19 @@ public class AtomicI16 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Option<Short>): Result<Short, Short> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -1084,7 +1107,12 @@ public class AtomicI16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1444,15 +1472,19 @@ public class AtomicU16 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> Option<UShort>): Result<UShort, UShort> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -1495,7 +1527,12 @@ public class AtomicU16 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1855,15 +1892,19 @@ public class AtomicI32 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Option<Int>): Result<Int, Int> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -1906,7 +1947,12 @@ public class AtomicI32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2266,15 +2312,19 @@ public class AtomicU32 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> Option<UInt>): Result<UInt, UInt> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -2317,7 +2367,12 @@ public class AtomicU32 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2677,15 +2732,19 @@ public class AtomicI64 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -2728,7 +2787,12 @@ public class AtomicI64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3088,15 +3152,19 @@ public class AtomicU64 internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -3139,7 +3207,12 @@ public class AtomicU64 internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3499,15 +3572,19 @@ public class AtomicIsize internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Option<Long>): Result<Long, Long> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -3550,7 +3627,12 @@ public class AtomicIsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3910,15 +3992,19 @@ public class AtomicUsize internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> Option<ULong>): Result<ULong, ULong> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -3961,7 +4047,12 @@ public class AtomicUsize internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Adds to the current value, returning the previous value.

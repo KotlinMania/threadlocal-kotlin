@@ -5,6 +5,7 @@ import io.github.kotlinmania.threadlocal.compat.CPointer
 import org.rustlang.core.option.Option
 import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.rustDropValue
 
 public class AtomicPtr<T> internal constructor(
     internal val cell: AtomicUsize,
@@ -231,15 +232,19 @@ public class AtomicPtr<T> internal constructor(
      *
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> Option<CPointer<T>?>): Result<CPointer<T>?, CPointer<T>?> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = f(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = f(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(f)
         }
     }
 
@@ -283,7 +288,12 @@ public class AtomicPtr<T> internal constructor(
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? = tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(f(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(f)
+        }
 
     /**
      * Offsets the pointer's address by adding `val` *bytes*, returning the

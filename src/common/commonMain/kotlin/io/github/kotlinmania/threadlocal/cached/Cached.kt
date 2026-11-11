@@ -68,7 +68,7 @@ public class CachedThreadLocal<T> private constructor(
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr { defaultTFn() }
 
     override fun toString(): String = inner.toString()
 

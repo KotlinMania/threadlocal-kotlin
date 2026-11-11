@@ -10,13 +10,16 @@ internal data class Thread(
 ) {
     companion object {
         fun new(id: ULong): Thread {
-            require(id < ULong.MAX_VALUE)
+            require(id < (ULong.MAX_VALUE shr (ULong.SIZE_BITS - POINTER_WIDTH)))
             val bucket = 63 - (id + 1uL).countLeadingZeroBits()
             val bucketSize = 1uL shl bucket
             return Thread(id, bucket, bucketSize, id - (bucketSize - 1uL))
         }
 
-        fun new(id: Int): Thread = new(id.toULong())
+        fun new(id: Int): Thread {
+            require(id >= 0)
+            return new(id.toULong())
+        }
     }
 }
 

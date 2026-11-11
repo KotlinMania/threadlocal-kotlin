@@ -5,6 +5,7 @@ coroutines = "1.11.0"
 datetime = "0.8.0"
 collectionsImmutable = "0.5.2"
 androidKmp = "9.4.1"
+androidTestRunner = "1.7.0"
 detekt = "2.0.0-alpha.6"
 ktlint = "14.2.0"
 ktlintEngine = "1.8.0"
@@ -23,6 +24,7 @@ kotlinx-benchmark = { id = "org.jetbrains.kotlinx.benchmark", version.ref = "kot
 kotlin-allopen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
 
 [libraries]
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidTestRunner" }
 rust-lang-core-values-kmp = { module = "io.github.kotlinmania:rust-lang-core-values-kmp", version = "0.1.0-SNAPSHOT" }
 rust-lang-runtime-kmp = { module = "io.github.kotlinmania:rust-lang-runtime-kmp", version = "0.1.0-SNAPSHOT" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }

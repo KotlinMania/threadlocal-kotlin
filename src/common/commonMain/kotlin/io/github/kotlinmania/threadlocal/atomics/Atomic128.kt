@@ -5,6 +5,7 @@ import io.github.kotlinmania.threadlocal.compat.CPointer
 import org.rustlang.core.option.Option
 import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
+import org.rustlang.runtime.rustDropValue
 
 /** Two-word, little-significance-first carrier for the 128-bit atomic ABI. */
 public data class Atomic128Bits(
@@ -92,19 +93,28 @@ public class AtomicI128 internal constructor(
     public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> = compareExchange(current, new, success, failure)
     public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = transform(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = transform(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(transform)
         }
     }
     public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(transform)
+        }
     public fun swap(value: Atomic128Bits, order: Ordering): Atomic128Bits = update(order, Ordering.Relaxed) { value }
     public fun fetchAdd(value: Atomic128Bits, order: Ordering): Atomic128Bits {
         strongestFailureOrdering(order)
@@ -193,19 +203,28 @@ public class AtomicU128 internal constructor(
     public fun compareExchangeWeak(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> = compareExchange(current, new, success, failure)
     public fun compareAndSwap(current: Atomic128Bits, new: Atomic128Bits, order: Ordering): Atomic128Bits = compareExchange(current, new, order, strongestFailureOrdering(order)).unwrapOrElse { it }
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> {
-        checkAtomicFailureOrdering(fetchOrder)
-        var previous = load(fetchOrder)
-        while (true) {
-            val selected = transform(previous)
-            if (selected is Option.None) return Result.Err(previous)
-            val next = selected.unwrap()
-            val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
-            if (result.isOk()) return result
-            previous = result.unwrapOrElse { it }
+        try {
+            checkAtomicFailureOrdering(fetchOrder)
+            var previous = load(fetchOrder)
+            while (true) {
+                val selected = transform(previous)
+                if (selected is Option.None) return Result.Err(previous)
+                val next = selected.unwrap()
+                val result = compareExchangeWeak(previous, next, setOrder, fetchOrder)
+                if (result.isOk()) return result
+                previous = result.unwrapOrElse { it }
+            }
+        } finally {
+            rustDropValue(transform)
         }
     }
     public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Option<Atomic128Bits>): Result<Atomic128Bits, Atomic128Bits> = tryUpdate(setOrder, fetchOrder, transform)
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits = tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, transform: (Atomic128Bits) -> Atomic128Bits): Atomic128Bits =
+        try {
+            tryUpdate(setOrder, fetchOrder) { Option.Some(transform(it)) }.unwrapOrElse { it }
+        } finally {
+            rustDropValue(transform)
+        }
     public fun swap(value: Atomic128Bits, order: Ordering): Atomic128Bits = update(order, Ordering.Relaxed) { value }
     public fun fetchAdd(value: Atomic128Bits, order: Ordering): Atomic128Bits {
         strongestFailureOrdering(order)

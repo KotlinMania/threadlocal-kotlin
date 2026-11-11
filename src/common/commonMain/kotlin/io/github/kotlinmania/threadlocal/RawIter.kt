@@ -20,7 +20,7 @@ internal class RawIter(
             val entries = threadLocal.buckets[bucket].load()
             if (entries != null) {
                 while (index < bucketSize) {
-                    val entry = entries[index.toInt()]
+                    val entry = entries[index]
                     index += 1uL
                     if (entry.present.load(Ordering.Acquire)) {
                         yielded += 1uL
@@ -42,7 +42,7 @@ internal class RawIter(
             val bucket1 = bucket.load()
             if (!(bucket1 == null)) {
                 while (this.index < this.bucketSize) {
-                    val entry = bucket1[this.index.toInt()]
+                    val entry = bucket1[this.index]
                     this.index += 1uL
                     if (entry.present.load(Ordering.Relaxed)) {
                         this.yielded += 1uL

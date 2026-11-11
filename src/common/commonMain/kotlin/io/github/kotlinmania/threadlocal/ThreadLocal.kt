@@ -14,6 +14,7 @@ import org.rustlang.core.result.Result
 import org.rustlang.runtime.RustDrop
 import org.rustlang.runtime.RustFieldReadReference
 import org.rustlang.runtime.RustReference
+import org.rustlang.runtime.rustDropValue
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 
@@ -27,7 +28,7 @@ public class ThreadLocal<T> internal constructor(
      * The buckets in the thread local. The nth bucket contains `2 ^ n`
      * elements. Each bucket is lazily allocated.
      */
-    internal var buckets: List<AtomicReference<Array<Entry<T>>?>>,
+    internal var buckets: List<AtomicReference<Bucket<T>?>>,
     /**
      * The number of values in the thread local. This can be less than the real number of values,
      * but is never more.
@@ -82,21 +83,30 @@ public class ThreadLocal<T> internal constructor(
      * Returns the element for the current thread, or creates it if it doesn't
      * exist.
      */
-    public fun getOr(create: () -> T): RustReference<T> = getOrTry<Nothing> { Result.Ok(create()) }.unwrap()
+    public fun getOr(create: () -> T): RustReference<T> =
+        try {
+            getOrTry<Nothing> { Result.Ok(create()) }.unwrap()
+        } finally {
+            rustDropValue(create)
+        }
 
     /** A failed factory returns its original E and does not insert a value. */
     public fun <E> getOrTry(create: () -> Result<T, E>): Result<RustReference<T>, E> {
-        requireLive()
-        val thread =
-            io.github.kotlinmania.threadlocal
-                .get()
-        when (val current = getInner(thread)) {
-            is Option.Some -> return Result.Ok(current.unwrap())
-            is Option.None -> Unit
-        }
-        return when (val created = create()) {
-            is Result.Ok -> Result.Ok(insert(thread, created.unwrap()))
-            is Result.Err -> Result.Err(created.unwrapErr())
+        try {
+            requireLive()
+            val thread =
+                io.github.kotlinmania.threadlocal
+                    .get()
+            when (val current = getInner(thread)) {
+                is Option.Some -> return Result.Ok(current.unwrap())
+                is Option.None -> Unit
+            }
+            return when (val created = create()) {
+                is Result.Ok -> Result.Ok(insert(thread, created.unwrap()))
+                is Result.Err -> Result.Err(created.unwrapErr())
+            }
+        } finally {
+            rustDropValue(create)
         }
     }
 
@@ -112,7 +122,7 @@ public class ThreadLocal<T> internal constructor(
 
     internal fun getInner(thread: Thread): Option<RustReference<T>> {
         val bucket = buckets[thread.bucket].load() ?: return Option.None()
-        val entry = bucket[thread.index.toInt()]
+        val entry = bucket[thread.index]
         return if (entry.present.load(Ordering.Relaxed)) Option.Some(borrow(entry)) else Option.None()
     }
 
@@ -126,7 +136,7 @@ public class ThreadLocal<T> internal constructor(
             bucket = previous ?: allocated
             if (previous != null) deallocateBucket(allocated)
         }
-        val entry = bucket[thread.index.toInt()]
+        val entry = bucket[thread.index]
         entry.write(data)
         entry.present.store(true, Ordering.Release)
         values.fetchAdd(1uL, Ordering.Release)
@@ -180,7 +190,7 @@ public class ThreadLocal<T> internal constructor(
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): RustReference<T> = this.getOr { defaultTFn() }
 
     override fun toString(): String = "ThreadLocal { local_data: ${this.get()} }"
 
@@ -203,7 +213,14 @@ public class ThreadLocal<T> internal constructor(
          */
         public fun <T> withCapacity(capacity: Int): ThreadLocal<T> {
             require(capacity >= 0)
-            val allocatedBuckets = Int.SIZE_BITS - capacity.countLeadingZeroBits()
+            return withCapacity(capacity.toULong())
+        }
+
+        public fun <T> withCapacity(capacity: ULong): ThreadLocal<T> {
+            require(capacity <= (ULong.MAX_VALUE shr (ULong.SIZE_BITS - POINTER_WIDTH)))
+            val allocatedBuckets = ULong.SIZE_BITS - capacity.countLeadingZeroBits()
+            // Match Rust's buckets[..allocated_buckets] bounds check before allocation.
+            require(allocatedBuckets <= BUCKETS)
             val buckets =
                 List(BUCKETS) { i ->
                     AtomicReference(if (i < allocatedBuckets) allocateBucket<T>(1uL shl i) else null)

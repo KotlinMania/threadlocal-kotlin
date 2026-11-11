@@ -443,7 +443,7 @@ uint64_t km_thread_id_get(void) {
 #if !defined(__SIZEOF_INT128__) || !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
 /* A real aligned C cell when CAS16 is unavailable. The separate capability
  * query below still reports that these operations are not native lock-free. */
-typedef struct { _Alignas(16) uint64_t low; uint64_t high; } km_portable_wide_cell;
+typedef struct { _Alignas(16) volatile uint64_t low; volatile uint64_t high; } km_portable_wide_cell;
 _Static_assert(sizeof(km_portable_wide_cell) == 16, "wide payload size");
 _Static_assert(_Alignof(km_portable_wide_cell) == 16, "wide payload alignment");
 static atomic_flag km_portable_wide_lock = ATOMIC_FLAG_INIT;
@@ -579,8 +579,10 @@ size_t km_atomic_wide_align(void) {
 }
 
 void* km_raw16_alloc(uint64_t low, uint64_t high) {
-    uint64_t* storage = km_atomic_allocate_storage(16, 16);
-    if (storage) { storage[0] = low; storage[1] = high; }
-    return storage;
+    /* Establish the same effective C type used by borrowed wide views. This
+     * initializer does not need CAS16: the portable cell is also a real 16-byte
+     * object. Ordinary aligned values therefore remain available on every ABI. */
+    km_atomic_128_bits_t value = { low, high };
+    return km_atomic_wide_alloc(0, value);
 }
-void km_raw16_free(void* pointer) { km_atomic_release_storage(pointer); }
+void km_raw16_free(void* pointer) { km_atomic_wide_free(0, pointer); }
