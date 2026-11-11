@@ -9,9 +9,9 @@ package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.AtomicUsize
 import io.github.kotlinmania.threadlocal.atomics.Ordering
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.AtomicInt
 import org.rustlang.runtime.RustDrop
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicReference
 
 /**
  * Thread-local variable wrapper
@@ -29,13 +29,16 @@ public class ThreadLocal<T> internal constructor(
      * but is never more.
      */
     internal var values: AtomicUsize,
-) : Iterable<T>, RustDrop {
+) : Iterable<T>,
+    RustDrop {
     public constructor() : this(List(BUCKETS) { AtomicReference(null) }, AtomicUsize.new(0uL))
     override fun iterator(): kotlin.collections.Iterator<T> = this.iter().iterator()
 
     private val ownership = AtomicInt(1)
 
-    internal fun requireLive() { check(ownership.load() == 1) { "ThreadLocal has been moved or dropped" } }
+    internal fun requireLive() {
+        check(ownership.load() == 1) { "ThreadLocal has been moved or dropped" }
+    }
 
     internal fun move(): ThreadLocal<T> {
         requireLive()
@@ -44,7 +47,9 @@ public class ThreadLocal<T> internal constructor(
         return owned
     }
 
-    override fun rustDrop() { drop() }
+    override fun rustDrop() {
+        drop()
+    }
 
     public fun drop() {
         if (ownership.exchange(0) == 0) return
@@ -64,7 +69,10 @@ public class ThreadLocal<T> internal constructor(
      */
     public fun get(): T? {
         requireLive()
-        return getInner(io.github.kotlinmania.threadlocal.get())
+        return getInner(
+            io.github.kotlinmania.threadlocal
+                .get(),
+        )
     }
 
     /**
@@ -126,7 +134,10 @@ public class ThreadLocal<T> internal constructor(
      *
      * Values shared across threads must be safe for concurrent access.
      */
-    public fun iter(): Iter<T> { requireLive(); return Iter(threadLocal = this, raw = RawIter.new()) }
+    public fun iter(): Iter<T> {
+        requireLive()
+        return Iter(threadLocal = this, raw = RawIter.new())
+    }
 
     /**
      * Returns a mutable iterator over the local values of all threads in
@@ -135,7 +146,10 @@ public class ThreadLocal<T> internal constructor(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public fun iterMut(): IterMut<T> { requireLive(); return IterMut(threadLocal = this, raw = RawIter.new()) }
+    public fun iterMut(): IterMut<T> {
+        requireLive()
+        return IterMut(threadLocal = this, raw = RawIter.new())
+    }
 
     /**
      * Removes all thread-specific values from the `ThreadLocal`, effectively

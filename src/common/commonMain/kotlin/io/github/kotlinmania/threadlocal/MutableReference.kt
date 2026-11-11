@@ -7,5 +7,7 @@ public class MutableReference<T> internal constructor(
 ) {
     public var value: T
         get() = read()
-        set(value) { write(value) }
+        set(value) {
+            write(value)
+        }
 }

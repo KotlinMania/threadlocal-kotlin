@@ -1,8 +1,7 @@
 package io.github.kotlinmania.threadlocal
 
-import org.rustlang.runtime.RustDrop
-
 import io.github.kotlinmania.threadlocal.atomics.Ordering
+import org.rustlang.runtime.RustDrop
 
 /**
  * An iterator that moves out of a `ThreadLocal`.
@@ -10,7 +9,8 @@ import io.github.kotlinmania.threadlocal.atomics.Ordering
 public class IntoIter<T> internal constructor(
     source: ThreadLocal<T>,
     internal val raw: RawIter = RawIter.new(),
-) : Iterator<T>, RustDrop {
+) : Iterator<T>,
+    RustDrop {
     internal val threadLocal = source.move()
 
     override fun rustDrop() {

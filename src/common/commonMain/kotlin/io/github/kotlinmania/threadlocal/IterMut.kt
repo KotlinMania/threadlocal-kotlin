@@ -28,8 +28,16 @@ public class IterMut<T> internal constructor(
         val entry = checkNotNull(pending)
         pending = null
         return MutableReference(
-            { threadLocal.requireLive(); check(entry.present.load(Ordering.Relaxed)); entry.read() },
-            { data -> threadLocal.requireLive(); check(entry.present.load(Ordering.Relaxed)); entry.write(data) },
+            {
+                threadLocal.requireLive()
+                check(entry.present.load(Ordering.Relaxed))
+                entry.read()
+            },
+            { data ->
+                threadLocal.requireLive()
+                check(entry.present.load(Ordering.Relaxed))
+                entry.write(data)
+            },
         )
     }
 

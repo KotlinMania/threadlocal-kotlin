@@ -32,7 +32,9 @@ public class CoreAtomicRawTests {
     @Test
     public fun ptrBitopsTagging() {
         // Rust Tagme is repr(align(16)) over u128: size and alignment are both 16.
-        data class Tagme(val value: Atomic128Bits)
+        data class Tagme(
+            val value: Atomic128Bits,
+        )
         val layout = AtomicWideLayout<Tagme>(false, { it.value }, { Tagme(it) })
         val tagme = Atomic(Tagme(Atomic128Bits.unsigned(1000uL)), layout)
         val ptr = tagme.asPtr()
@@ -74,5 +76,4 @@ public class CoreAtomicRawTests {
         pointer.close()
         int.close()
     }
-
 }

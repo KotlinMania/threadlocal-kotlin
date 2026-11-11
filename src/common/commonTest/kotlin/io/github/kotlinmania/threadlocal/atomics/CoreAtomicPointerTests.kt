@@ -29,5 +29,3 @@ public class CoreAtomicPointerTests {
         check(atom.load(SeqCst)?.address == 0xAL)
     }
 }
-
-// ptr_bitops_tagging requires an address-bearing 16-byte-aligned user-defined struct layout.

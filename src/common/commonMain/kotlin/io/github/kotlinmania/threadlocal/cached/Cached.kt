@@ -16,7 +16,8 @@ import org.rustlang.runtime.RustDrop
  */
 public class CachedThreadLocal<T>(
     public var inner: ThreadLocal<T>,
-) : Iterable<MutableReference<T>>, RustDrop {
+) : Iterable<MutableReference<T>>,
+    RustDrop {
     override fun rustDrop() = inner.rustDrop()
     public constructor() : this(ThreadLocal.new())
     override fun iterator(): CachedIterMut<T> = this.iterMut()
@@ -101,7 +102,8 @@ public class CachedIterMut<T>(
 /** An iterator that moves out of a cached thread local. */
 public class CachedIntoIter<T>(
     public val inner: IntoIter<T>,
-) : Iterator<T>, RustDrop {
+) : Iterator<T>,
+    RustDrop {
     override fun rustDrop() = inner.rustDrop()
     public operator fun iterator(): Iterator<T> = this
     override fun hasNext(): Boolean = inner.hasNext()

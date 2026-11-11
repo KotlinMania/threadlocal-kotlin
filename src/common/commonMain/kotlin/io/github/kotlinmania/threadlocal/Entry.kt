@@ -9,8 +9,8 @@ package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.AtomicBool
 import io.github.kotlinmania.threadlocal.atomics.Ordering
-import kotlin.concurrent.atomics.AtomicReference
 import org.rustlang.runtime.RustDrop
+import kotlin.concurrent.atomics.AtomicReference
 
 internal class Entry<T>(
     public var present: AtomicBool = AtomicBool.new(false),

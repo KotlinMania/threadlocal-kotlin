@@ -13,13 +13,6 @@ private val staticTrue = AtomicBool.new(true)
 private val staticInt = AtomicIsize.new(0L)
 private val staticUint = AtomicUsize.new(0uL)
 
-// Original ptrAddNull is unported: null pointers still require pointee size metadata.
-// Original ptrAddData is unported: it requires actual allocation and provenance-preserving typed pointers.
-// Original ptrBitops is unported: it requires typed raw pointer construction over real storage.
-// Original ptrBitopsTagging is unported: tagged raw views must retain the allocation's provenance.
-// Original atomicAccessBool is unported: getMut must return an aliased unique view, not a copied Boolean.
-// Original atomicAlignment is unported: it checks Rust raw ABI alignment, not Kotlin object layout.
-// Original atomicVolatile is unported: volatile and non-atomic access must alias the same raw storage.
 // Original atomicConstFrom is inside an upstream FIXME block comment, not an active test.
 
 public class CoreAtomicWordTests {
