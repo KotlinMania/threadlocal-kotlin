@@ -7,6 +7,8 @@ import kotlin.io.path.outputStream
 
 /** Loads the packaged JNI payload when it is not installed on the system library path. */
 internal object AtomicNativeLibrary {
+    @JvmStatic private external fun pin()
+
     private var loaded = false
 
     @Synchronized
@@ -14,6 +16,7 @@ internal object AtomicNativeLibrary {
         if (loaded) return
         try {
             System.loadLibrary("atomic_jni")
+            pin()
             loaded = true
             return
         } catch (systemFailure: UnsatisfiedLinkError) {
@@ -50,6 +53,7 @@ internal object AtomicNativeLibrary {
                     library.toFile().deleteOnExit()
                     library.outputStream().use { output -> input.copyTo(output) }
                     System.load(library.toAbsolutePath().toString())
+                    pin()
                 }
             } catch (failure: Throwable) {
                 failure.addSuppressed(systemFailure)

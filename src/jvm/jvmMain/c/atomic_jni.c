@@ -296,13 +296,7 @@ JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWid
 /* pthread/FLS destructor code must remain loaded while a JVM OS thread owns
  * a guard, including when an application drops its last class-loader reference. */
 static jclass km_atomic_library_owner;
-JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
-    (void)reserved;
-    JNIEnv* env = NULL;
-    if ((*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
-    jclass owner = (*env)->FindClass(env, "io/github/kotlinmania/threadlocal/atomics/AtomicNativeLibrary");
-    if (!owner) return JNI_ERR;
-    km_atomic_library_owner = (jclass)(*env)->NewGlobalRef(env, owner);
-    (*env)->DeleteLocalRef(env, owner);
-    return km_atomic_library_owner ? JNI_VERSION_1_6 : JNI_ERR;
+JNIEXPORT void JNICALL
+Java_io_github_kotlinmania_threadlocal_atomics_AtomicNativeLibrary_pin(JNIEnv* env, jclass owner) {
+    if (km_atomic_library_owner == NULL) km_atomic_library_owner = (jclass)(*env)->NewGlobalRef(env, owner);
 }
