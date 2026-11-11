@@ -1416,9 +1416,10 @@ tasks.named("check") {
 // Require real execution, rather than accepting an empty Android report.
 tasks.matching { it.name == "connectedAndroidDeviceTest" }.configureEach {
     doLast {
-        val reports = fileTree(layout.buildDirectory.dir("outputs/androidTest-results/connected")) {
-            include("**/TEST-*.xml")
-        }
+        val reports =
+            fileTree(layout.buildDirectory.dir("outputs/androidTest-results/connected")) {
+                include("**/TEST-*.xml")
+            }
         val count = Regex("""<testsuite(?:s)?\b[^>]*\btests=["']([0-9]+)["']""")
         check(reports.files.any { file -> count.findAll(file.readText()).any { it.groupValues[1].toLong() > 0L } }) {
             "Android instrumentation executed no tests. Check the packaged runner and device crash log."
