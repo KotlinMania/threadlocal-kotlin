@@ -20,7 +20,7 @@ public class AtomicI8 internal constructor(
 
     public fun asPtr(): CPointer<Byte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i8)
 
-    public fun getMut(): AtomicMutableValue<Byte> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableI8 = AtomicMutableI8({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -397,10 +397,10 @@ public class AtomicI8 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<Byte>): AtomicI8 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicI8>): List<AtomicMutableValue<Byte>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Byte>>): List<AtomicI8> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicI8>): List<AtomicMutableI8> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableI8>): List<AtomicI8> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<Byte>): AtomicI8 = AtomicI8(atomicWordView(AtomicWordKind.I8, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Byte>): AtomicI8 = AtomicI8(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableI8): AtomicI8 = AtomicI8(value.cell.borrow())
 
         public fun new(value: Byte): AtomicI8 = AtomicI8(value)
     }
@@ -426,7 +426,7 @@ public class AtomicU8 internal constructor(
 
     public fun asPtr(): CPointer<UByte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u8)
 
-    public fun getMut(): AtomicMutableValue<UByte> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableU8 = AtomicMutableU8({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -803,10 +803,10 @@ public class AtomicU8 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<UByte>): AtomicU8 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicU8>): List<AtomicMutableValue<UByte>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<UByte>>): List<AtomicU8> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicU8>): List<AtomicMutableU8> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableU8>): List<AtomicU8> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<UByte>): AtomicU8 = AtomicU8(atomicWordView(AtomicWordKind.U8, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<UByte>): AtomicU8 = AtomicU8(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableU8): AtomicU8 = AtomicU8(value.cell.borrow())
 
         public fun new(value: UByte): AtomicU8 = AtomicU8(value)
     }
@@ -832,7 +832,7 @@ public class AtomicI16 internal constructor(
 
     public fun asPtr(): CPointer<Short> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i16)
 
-    public fun getMut(): AtomicMutableValue<Short> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableI16 = AtomicMutableI16({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -1209,10 +1209,10 @@ public class AtomicI16 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<Short>): AtomicI16 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicI16>): List<AtomicMutableValue<Short>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Short>>): List<AtomicI16> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicI16>): List<AtomicMutableI16> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableI16>): List<AtomicI16> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<Short>): AtomicI16 = AtomicI16(atomicWordView(AtomicWordKind.I16, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Short>): AtomicI16 = AtomicI16(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableI16): AtomicI16 = AtomicI16(value.cell.borrow())
 
         public fun new(value: Short): AtomicI16 = AtomicI16(value)
     }
@@ -1238,7 +1238,7 @@ public class AtomicU16 internal constructor(
 
     public fun asPtr(): CPointer<UShort> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u16)
 
-    public fun getMut(): AtomicMutableValue<UShort> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableU16 = AtomicMutableU16({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -1615,10 +1615,10 @@ public class AtomicU16 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<UShort>): AtomicU16 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicU16>): List<AtomicMutableValue<UShort>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<UShort>>): List<AtomicU16> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicU16>): List<AtomicMutableU16> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableU16>): List<AtomicU16> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<UShort>): AtomicU16 = AtomicU16(atomicWordView(AtomicWordKind.U16, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<UShort>): AtomicU16 = AtomicU16(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableU16): AtomicU16 = AtomicU16(value.cell.borrow())
 
         public fun new(value: UShort): AtomicU16 = AtomicU16(value)
     }
@@ -1644,7 +1644,7 @@ public class AtomicI32 internal constructor(
 
     public fun asPtr(): CPointer<Int> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i32)
 
-    public fun getMut(): AtomicMutableValue<Int> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableI32 = AtomicMutableI32({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -2021,10 +2021,10 @@ public class AtomicI32 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<Int>): AtomicI32 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicI32>): List<AtomicMutableValue<Int>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Int>>): List<AtomicI32> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicI32>): List<AtomicMutableI32> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableI32>): List<AtomicI32> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<Int>): AtomicI32 = AtomicI32(atomicWordView(AtomicWordKind.I32, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Int>): AtomicI32 = AtomicI32(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableI32): AtomicI32 = AtomicI32(value.cell.borrow())
 
         public fun new(value: Int): AtomicI32 = AtomicI32(value)
     }
@@ -2050,7 +2050,7 @@ public class AtomicU32 internal constructor(
 
     public fun asPtr(): CPointer<UInt> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u32)
 
-    public fun getMut(): AtomicMutableValue<UInt> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableU32 = AtomicMutableU32({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -2427,10 +2427,10 @@ public class AtomicU32 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<UInt>): AtomicU32 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicU32>): List<AtomicMutableValue<UInt>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<UInt>>): List<AtomicU32> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicU32>): List<AtomicMutableU32> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableU32>): List<AtomicU32> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<UInt>): AtomicU32 = AtomicU32(atomicWordView(AtomicWordKind.U32, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<UInt>): AtomicU32 = AtomicU32(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableU32): AtomicU32 = AtomicU32(value.cell.borrow())
 
         public fun new(value: UInt): AtomicU32 = AtomicU32(value)
     }
@@ -2456,7 +2456,7 @@ public class AtomicI64 internal constructor(
 
     public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i64)
 
-    public fun getMut(): AtomicMutableValue<Long> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableI64 = AtomicMutableI64({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -2833,10 +2833,10 @@ public class AtomicI64 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<Long>): AtomicI64 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicI64>): List<AtomicMutableValue<Long>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Long>>): List<AtomicI64> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicI64>): List<AtomicMutableI64> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableI64>): List<AtomicI64> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<Long>): AtomicI64 = AtomicI64(atomicWordView(AtomicWordKind.I64, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Long>): AtomicI64 = AtomicI64(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableI64): AtomicI64 = AtomicI64(value.cell.borrow())
 
         public fun new(value: Long): AtomicI64 = AtomicI64(value)
     }
@@ -2862,7 +2862,7 @@ public class AtomicU64 internal constructor(
 
     public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u64)
 
-    public fun getMut(): AtomicMutableValue<ULong> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableU64 = AtomicMutableU64({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -3239,10 +3239,10 @@ public class AtomicU64 internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<ULong>): AtomicU64 = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicU64>): List<AtomicMutableValue<ULong>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<ULong>>): List<AtomicU64> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicU64>): List<AtomicMutableU64> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableU64>): List<AtomicU64> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<ULong>): AtomicU64 = AtomicU64(atomicWordView(AtomicWordKind.U64, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<ULong>): AtomicU64 = AtomicU64(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableU64): AtomicU64 = AtomicU64(value.cell.borrow())
 
         public fun new(value: ULong): AtomicU64 = AtomicU64(value)
     }
@@ -3268,7 +3268,7 @@ public class AtomicIsize internal constructor(
 
     public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.isize)
 
-    public fun getMut(): AtomicMutableValue<Long> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableIsize = AtomicMutableIsize({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -3645,10 +3645,10 @@ public class AtomicIsize internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<Long>): AtomicIsize = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicIsize>): List<AtomicMutableValue<Long>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Long>>): List<AtomicIsize> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicIsize>): List<AtomicMutableIsize> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableIsize>): List<AtomicIsize> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<Long>): AtomicIsize = AtomicIsize(atomicWordView(AtomicWordKind.ISIZE, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Long>): AtomicIsize = AtomicIsize(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableIsize): AtomicIsize = AtomicIsize(value.cell.borrow())
 
         public fun new(value: Long): AtomicIsize = AtomicIsize(value)
     }
@@ -3674,7 +3674,7 @@ public class AtomicUsize internal constructor(
 
     public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.usize)
 
-    public fun getMut(): AtomicMutableValue<ULong> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableUsize = AtomicMutableUsize({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -4051,10 +4051,10 @@ public class AtomicUsize internal constructor(
     public companion object {
         public fun fromPtrRaw(pointer: CPointer<ULong>): AtomicUsize = fromPtr(pointer)
 
-        public fun getMutSlice(values: List<AtomicUsize>): List<AtomicMutableValue<ULong>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<ULong>>): List<AtomicUsize> = values.map { fromMut(it) }
+        public fun getMutSlice(values: List<AtomicUsize>): List<AtomicMutableUsize> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableUsize>): List<AtomicUsize> = values.map { fromMut(it) }
         public fun fromPtr(pointer: CPointer<ULong>): AtomicUsize = AtomicUsize(atomicWordView(AtomicWordKind.USIZE, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<ULong>): AtomicUsize = AtomicUsize(value.cell.borrow())
+        public fun fromMut(value: AtomicMutableUsize): AtomicUsize = AtomicUsize(value.cell.borrow())
 
         public fun new(value: ULong): AtomicUsize = AtomicUsize(value)
     }

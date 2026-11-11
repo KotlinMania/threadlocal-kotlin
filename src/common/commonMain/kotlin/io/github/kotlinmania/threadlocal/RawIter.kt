@@ -61,15 +61,15 @@ internal class RawIter(
         this.index = 0uL
     }
 
-    public fun <T> sizeHint(threadLocal: ThreadLocal<T>): Pair<ULong, ULong?> {
+    public fun <T> sizeHint(threadLocal: ThreadLocal<T>): SizeHint {
         val total = threadLocal.values.load(Ordering.Acquire)
-        return Pair(total - this.yielded, null)
+        return SizeHint(total - this.yielded, null)
     }
 
-    public fun <T> sizeHintFrozen(threadLocal: ThreadLocal<T>): Pair<ULong, ULong?> {
+    public fun <T> sizeHintFrozen(threadLocal: ThreadLocal<T>): SizeHint {
         val total = threadLocal.values.load(Ordering.Relaxed)
         val remaining = total - this.yielded
-        return Pair(remaining, remaining)
+        return SizeHint(remaining, remaining)
     }
 
     override fun toString(): String =

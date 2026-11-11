@@ -19,14 +19,14 @@ class CachedTest {
 
     private fun assertSize(iterator: CachedIterMut<*>, remaining: Int) {
         assertEquals(remaining.toULong(), iterator.len())
-        assertEquals(remaining.toULong(), iterator.sizeHint().first)
-        assertEquals(remaining.toULong(), iterator.sizeHint().second)
+        assertEquals(remaining.toULong(), iterator.sizeHint().lower)
+        assertEquals(remaining.toULong(), iterator.sizeHint().upper)
     }
 
     private fun assertSize(iterator: CachedIntoIter<*>, remaining: Int) {
         assertEquals(remaining.toULong(), iterator.len())
-        assertEquals(remaining.toULong(), iterator.sizeHint().first)
-        assertEquals(remaining.toULong(), iterator.sizeHint().second)
+        assertEquals(remaining.toULong(), iterator.sizeHint().lower)
+        assertEquals(remaining.toULong(), iterator.sizeHint().upper)
     }
 
     @Test

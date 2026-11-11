@@ -1,7 +1,5 @@
 package io.github.kotlinmania.threadlocal
 
-import io.github.kotlinmania.threadlocal.atomics.Ordering
-
 /**
  * Mutable iterator over the contents of a `ThreadLocal`.
  */
@@ -29,13 +27,13 @@ public class IterMut<T> internal constructor(
         return entry.read()
     }
 
-    public fun sizeHint(): Pair<ULong, ULong?> {
+    public fun sizeHint(): SizeHint {
         val hint = raw.sizeHintFrozen(threadLocal)
         val buffered = if (pending == null) 0uL else 1uL
-        return Pair(hint.first + buffered, hint.second?.plus(buffered))
+        return SizeHint(hint.lower + buffered, hint.upper?.plus(buffered))
     }
 
-    public fun len(): ULong = sizeHint().first
+    public fun len(): ULong = sizeHint().lower
 
     override fun toString(): String = "IterMut { raw: $raw }"
 

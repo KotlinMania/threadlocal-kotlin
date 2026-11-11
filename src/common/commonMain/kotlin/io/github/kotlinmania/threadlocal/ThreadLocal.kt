@@ -16,7 +16,7 @@ import kotlin.concurrent.atomics.AtomicReference
  *
  * See the [module-level documentation](index.html) for more.
  */
-public open class ThreadLocal<T> internal constructor(
+public class ThreadLocal<T> internal constructor(
     /**
      * The buckets in the thread local. The nth bucket contains `2 ^ n`
      * elements. Each bucket is lazily allocated.
@@ -33,7 +33,7 @@ public open class ThreadLocal<T> internal constructor(
 
     // ThreadLocal is always Sync, even if T isn't
 
-    public open fun drop() {
+    public fun drop() {
         // Free each non-null bucket
         for (bucket in this.buckets) {
             val bucketPtr = bucket.exchange(null)
@@ -48,7 +48,7 @@ public open class ThreadLocal<T> internal constructor(
     /**
      * Returns the element for the current thread, if it exists.
      */
-    public open fun get(): T? =
+    public fun get(): T? =
         this.getInner(
             io.github.kotlinmania.threadlocal
                 .get(),
@@ -58,14 +58,14 @@ public open class ThreadLocal<T> internal constructor(
      * Returns the element for the current thread, or creates it if it doesn't
      * exist.
      */
-    public open fun getOr(create: () -> T): T = this.getOrTry({ Result.success(create()) }).getOrThrow()
+    public fun getOr(create: () -> T): T = this.getOrTry({ Result.success(create()) }).getOrThrow()
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
      * exist. If `create` fails, that error is returned and no element is
      * added.
      */
-    public open fun getOrTry(create: () -> Result<T>): Result<T> {
+    public fun getOrTry(create: () -> Result<T>): Result<T> {
         val thread =
             io.github.kotlinmania.threadlocal
                 .get()
@@ -111,7 +111,7 @@ public open class ThreadLocal<T> internal constructor(
      *
      * Values shared across threads must be safe for concurrent access.
      */
-    public open fun iter(): Iter<T> = Iter(threadLocal = this, raw = RawIter.new())
+    public fun iter(): Iter<T> = Iter(threadLocal = this, raw = RawIter.new())
 
     /**
      * Returns a mutable iterator over the local values of all threads in
@@ -120,7 +120,7 @@ public open class ThreadLocal<T> internal constructor(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public open fun iterMut(): IterMut<T> = IterMut(threadLocal = this, raw = RawIter.new())
+    public fun iterMut(): IterMut<T> = IterMut(threadLocal = this, raw = RawIter.new())
 
     /**
      * Removes all thread-specific values from the `ThreadLocal`, effectively
@@ -129,7 +129,7 @@ public open class ThreadLocal<T> internal constructor(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public open fun clear() {
+    public fun clear() {
         val replacement = ThreadLocal.new<T>()
         // Rust replacement constructs the new value before dropping the old one.
         this.drop()
@@ -137,17 +137,17 @@ public open class ThreadLocal<T> internal constructor(
         this.values = replacement.values
     }
 
-    public open fun intoIter(): IntoIter<T> = IntoIter(this)
+    public fun intoIter(): IntoIter<T> = IntoIter(this)
 
     /**
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public open fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
 
     override fun toString(): String = "ThreadLocal { local_data: ${this.get()} }"
 
-    public open fun fmt(f: StringBuilder) {
+    public fun fmt(f: StringBuilder) {
         f.append("ThreadLocal { local_data: ${this.get()} }")
     }
 

@@ -1,7 +1,5 @@
 package io.github.kotlinmania.threadlocal
 
-import io.github.kotlinmania.threadlocal.atomics.Ordering
-
 /**
  * Iterator over the contents of a `ThreadLocal`.
  */
@@ -29,9 +27,9 @@ public class Iter<T> internal constructor(
         return entry.read()
     }
 
-    public fun sizeHint(): Pair<ULong, ULong?> {
+    public fun sizeHint(): SizeHint {
         val hint = raw.sizeHint(threadLocal)
         val buffered = if (pending == null) 0uL else 1uL
-        return Pair(hint.first + buffered, hint.second?.plus(buffered))
+        return SizeHint(hint.lower + buffered, hint.upper?.plus(buffered))
     }
 }

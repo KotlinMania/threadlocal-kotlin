@@ -18,13 +18,13 @@ class IteratorContractTest {
     fun repeatedPeeksPreserveValuesAndSizeHint() {
         val iterator = Iter(localWithGaps())
         repeat(3) { assertTrue(iterator.hasNext()) }
-        assertEquals(2uL, iterator.sizeHint().first)
+        assertEquals(2uL, iterator.sizeHint().lower)
         assertEquals(11, iterator.next())
         repeat(3) { assertTrue(iterator.hasNext()) }
-        assertEquals(1uL, iterator.sizeHint().first)
+        assertEquals(1uL, iterator.sizeHint().lower)
         assertEquals(23, iterator.next())
         repeat(3) { assertFalse(iterator.hasNext()) }
-        assertEquals(0uL, iterator.sizeHint().first)
+        assertEquals(0uL, iterator.sizeHint().lower)
         assertFailsWith<NoSuchElementException> { iterator.next() }
     }
 
@@ -52,14 +52,14 @@ class IteratorContractTest {
             val remaining = if (value == 11) 2 else 1
             repeat(3) {
                 assertTrue(iterator.hasNext())
-                assertEquals(Pair(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
+                assertEquals(SizeHint(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
             }
             assertEquals(value, iterator.next())
-            assertEquals(Pair((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
+            assertEquals(SizeHint((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
         }
         assertFalse(iterator.hasNext())
         assertFailsWith<NoSuchElementException> { iterator.next() }
-        assertEquals(Pair(0uL, 0uL), iterator.sizeHint())
+        assertEquals(SizeHint(0uL, 0uL), iterator.sizeHint())
     }
 
     @Test
@@ -72,14 +72,14 @@ class IteratorContractTest {
             val remaining = if (value == 11) 2 else 1
             repeat(3) {
                 assertTrue(iterator.hasNext())
-                assertEquals(Pair(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
+                assertEquals(SizeHint(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
             }
             assertEquals(value, iterator.next())
-            assertEquals(Pair((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
+            assertEquals(SizeHint((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
         }
         assertFalse(iterator.hasNext())
         assertFailsWith<NoSuchElementException> { iterator.next() }
-        assertEquals(Pair(0uL, 0uL), iterator.sizeHint())
+        assertEquals(SizeHint(0uL, 0uL), iterator.sizeHint())
         assertEquals(listOf(99), local.intoIter().asSequence().toList())
     }
 }

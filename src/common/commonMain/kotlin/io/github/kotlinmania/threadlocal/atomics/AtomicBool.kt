@@ -17,7 +17,7 @@ public class AtomicBool internal constructor(
         cell.close()
     }
     public fun asPtr(): CPointer<Boolean> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.bool)
-    public fun getMut(): AtomicMutableValue<Boolean> = AtomicMutableValue({ load() }, { store(it) }, cell)
+    public fun getMut(): AtomicMutableBool = AtomicMutableBool({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the bool.
@@ -378,9 +378,9 @@ public class AtomicBool internal constructor(
         public fun fromPtrRaw(pointer: CPointer<Boolean>): AtomicBool = fromPtr(pointer)
 
         public fun fromPtr(pointer: CPointer<Boolean>): AtomicBool = AtomicBool(atomicWordView(AtomicWordKind.BOOL, pointer.address))
-        public fun fromMut(value: AtomicMutableValue<Boolean>): AtomicBool = AtomicBool(value.cell.borrow())
-        public fun getMutSlice(values: List<AtomicBool>): List<AtomicMutableValue<Boolean>> = values.map { it.getMut() }
-        public fun fromMutSlice(values: List<AtomicMutableValue<Boolean>>): List<AtomicBool> = values.map { fromMut(it) }
+        public fun fromMut(value: AtomicMutableBool): AtomicBool = AtomicBool(value.cell.borrow())
+        public fun getMutSlice(values: List<AtomicBool>): List<AtomicMutableBool> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableBool>): List<AtomicBool> = values.map { fromMut(it) }
 
         public fun new(value: Boolean): AtomicBool = AtomicBool(value)
     }

@@ -39,11 +39,11 @@ public class IntoIter<T> internal constructor(
         return entry.take()
     }
 
-    public fun sizeHint(): Pair<ULong, ULong?> {
+    public fun sizeHint(): SizeHint {
         val hint = raw.sizeHintFrozen(threadLocal)
         val buffered = if (pending == null) 0uL else 1uL
-        return Pair(hint.first + buffered, hint.second?.plus(buffered))
+        return SizeHint(hint.lower + buffered, hint.upper?.plus(buffered))
     }
 
-    public fun len(): ULong = sizeHint().first
+    public fun len(): ULong = sizeHint().lower
 }

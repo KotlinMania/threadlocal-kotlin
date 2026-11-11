@@ -5,8 +5,8 @@ import Threadlocal
 struct ThreadlocalExportTests {
     @Test("Cached thread-local constructors and exact iterator sizes")
     func cachedThreadLocalIterators() {
-        let locals = [CachedThreadLocal(), CachedThreadLocal.Companion.shared.new(),
-                      CachedThreadLocal.Companion.shared.default()]
+        let locals = [cached.CachedThreadLocal(), cached.CachedThreadLocal.Companion.shared.new(),
+                      cached.CachedThreadLocal.Companion.shared.default()]
         for local in locals {
             #expect(local.get() == nil)
             let mutable = local.iterMut()

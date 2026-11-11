@@ -3,6 +3,7 @@ package io.github.kotlinmania.threadlocal.cached
 
 import io.github.kotlinmania.threadlocal.IntoIter
 import io.github.kotlinmania.threadlocal.IterMut
+import io.github.kotlinmania.threadlocal.SizeHint
 import io.github.kotlinmania.threadlocal.ThreadLocal
 
 /**
@@ -11,28 +12,29 @@ import io.github.kotlinmania.threadlocal.ThreadLocal
  * This used to add a fast path for a single thread, however that has been
  * obsoleted by performance improvements to [ThreadLocal] itself.
  */
-public open class CachedThreadLocal<T>(
-    public var inner: ThreadLocal<T> = ThreadLocal.new(),
+public class CachedThreadLocal<T>(
+    public var inner: ThreadLocal<T>,
 ) : Iterable<T> {
+    public constructor() : this(ThreadLocal.new())
     override fun iterator(): CachedIterMut<T> = this.iterMut()
 
     /**
      * Returns the element for the current thread, if it exists.
      */
-    public open fun get(): T? = this.inner.get()
+    public fun get(): T? = this.inner.get()
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
      * exist.
      */
-    public open fun getOr(create: () -> T): T = this.inner.getOr(create)
+    public fun getOr(create: () -> T): T = this.inner.getOr(create)
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
      * exist. If `create` fails, that error is returned and no element is
      * added.
      */
-    public open fun getOrTry(create: () -> Result<T>): Result<T> = this.inner.getOrTry(create)
+    public fun getOrTry(create: () -> Result<T>): Result<T> = this.inner.getOrTry(create)
 
     /**
      * Returns a mutable iterator over the local values of all threads.
@@ -40,7 +42,7 @@ public open class CachedThreadLocal<T>(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public open fun iterMut(): CachedIterMut<T> = CachedIterMut(inner = this.inner.iterMut())
+    public fun iterMut(): CachedIterMut<T> = CachedIterMut(inner = this.inner.iterMut())
 
     /**
      * Removes all thread-specific values from the `ThreadLocal`, effectively
@@ -49,21 +51,21 @@ public open class CachedThreadLocal<T>(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public open fun clear() {
+    public fun clear() {
         this.inner.clear()
     }
 
-    public open fun intoIter(): CachedIntoIter<T> = CachedIntoIter(inner = this.inner.intoIter())
+    public fun intoIter(): CachedIntoIter<T> = CachedIntoIter(inner = this.inner.intoIter())
 
     /**
      * Returns the element for the current thread, or creates a default one if
      * it doesn't exist.
      */
-    public open fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
+    public fun getOrDefault(defaultTFn: () -> T): T = this.getOr(defaultTFn)
 
     override fun toString(): String = inner.toString()
 
-    public open fun fmt(f: StringBuilder) {
+    public fun fmt(f: StringBuilder) {
         f.append("ThreadLocal { local_data: ${this.get()} }")
     }
 
@@ -85,8 +87,11 @@ public class CachedIterMut<T>(
 ) : Iterator<T> {
     public operator fun iterator(): Iterator<T> = this
     override fun hasNext(): Boolean = inner.hasNext()
-    override fun next(): T = inner.next()
-    public fun sizeHint(): Pair<ULong, ULong?> = inner.sizeHint()
+    override fun next(): T {
+        if (!inner.hasNext()) throw NoSuchElementException()
+        return inner.next()
+    }
+    public fun sizeHint(): SizeHint = inner.sizeHint()
     public fun len(): ULong = inner.len()
 }
 
@@ -96,7 +101,10 @@ public class CachedIntoIter<T>(
 ) : Iterator<T> {
     public operator fun iterator(): Iterator<T> = this
     override fun hasNext(): Boolean = inner.hasNext()
-    override fun next(): T = inner.next()
-    public fun sizeHint(): Pair<ULong, ULong?> = inner.sizeHint()
+    override fun next(): T {
+        if (!inner.hasNext()) throw NoSuchElementException()
+        return inner.next()
+    }
+    public fun sizeHint(): SizeHint = inner.sizeHint()
     public fun len(): ULong = inner.len()
 }

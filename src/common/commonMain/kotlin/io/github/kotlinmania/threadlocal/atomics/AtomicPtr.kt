@@ -20,7 +20,7 @@ public class AtomicPtr<T> internal constructor(
         cell.close()
     }
     public fun asPtr(): CPointer<CPointer<T>?> = CPointer(checkNotNull(cell.cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.pointer())
-    public fun getMut(): AtomicMutableValue<CPointer<T>?> = AtomicMutableValue({ load(Ordering.Relaxed) }, { store(it, Ordering.Relaxed) }, cell.cell)
+    public fun getMut(): AtomicMutablePointer<T> = AtomicMutablePointer({ load(Ordering.Relaxed) }, { store(it, Ordering.Relaxed) }, cell.cell)
     public fun fetchPtrAdd(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteAdd(value * elementSize, order)
     public fun fetchPtrSub(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteSub(value * elementSize, order)
 
@@ -416,9 +416,9 @@ public class AtomicPtr<T> internal constructor(
         public fun <T> fromPtrRaw(pointer: CPointer<CPointer<T>?>): AtomicPtr<T> = fromPtr(pointer)
 
         public fun <T> fromPtr(pointer: CPointer<CPointer<T>?>): AtomicPtr<T> = AtomicPtr(AtomicUsize(atomicWordView(AtomicWordKind.PTR, pointer.address)))
-        public fun <T> fromMut(value: AtomicMutableValue<CPointer<T>?>): AtomicPtr<T> = AtomicPtr(AtomicUsize(value.cell.borrow()))
-        public fun <T> getMutSlice(values: List<AtomicPtr<T>>): List<AtomicMutableValue<CPointer<T>?>> = values.map { it.getMut() }
-        public fun <T> fromMutSlice(values: List<AtomicMutableValue<CPointer<T>?>>): List<AtomicPtr<T>> = values.map { fromMut(it) }
+        public fun <T> fromMut(value: AtomicMutablePointer<T>): AtomicPtr<T> = AtomicPtr(AtomicUsize(value.cell.borrow()))
+        public fun <T> getMutSlice(values: List<AtomicPtr<T>>): List<AtomicMutablePointer<T>> = values.map { it.getMut() }
+        public fun <T> fromMutSlice(values: List<AtomicMutablePointer<T>>): List<AtomicPtr<T>> = values.map { fromMut(it) }
 
         public fun <T> new(pointer: CPointer<T>?): AtomicPtr<T> = AtomicPtr(pointer)
         public fun <T> nullVal(): AtomicPtr<T> = AtomicPtr(null)
