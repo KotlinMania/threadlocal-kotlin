@@ -34,4 +34,4 @@ public fun COpaquePointer?.offset(count: Long): COpaquePointer? =
 public fun COpaquePointer?.cast(): COpaquePointer? = this
 
 public operator fun COpaquePointer?.compareTo(other: COpaquePointer?): Int =
-    (this?.value ?: 0L).compareTo(other?.value ?: 0L)
+    (this?.value ?: 0L).toULong().compareTo((other?.value ?: 0L).toULong())
