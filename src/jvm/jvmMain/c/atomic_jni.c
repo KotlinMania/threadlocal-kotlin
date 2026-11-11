@@ -216,3 +216,51 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrFree(
     (void)env; (void)clazz;
     km_atomic_ptr_free((km_atomic_ptr_t*)(uintptr_t)address);
 }
+
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+static jlongArray km_jni_128_result(JNIEnv* env, km_atomic_128_bits_t bits, bool compare, bool stored) {
+    jlong values[3] = { (jlong)bits.low, (jlong)bits.high, stored ? 1 : 0 };
+    jsize length = compare ? 3 : 2;
+    jlongArray result = (*env)->NewLongArray(env, length);
+    if (result != NULL) (*env)->SetLongArrayRegion(env, result, 0, length, values);
+    return result;
+}
+#define KM_JNI_128_CORE(suffix) \
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Alloc(JNIEnv* env, jclass clazz, jlong low, jlong high) { \
+    (void)env; (void)clazz; km_atomic_128_bits_t value = { (uint64_t)low, (uint64_t)high }; return (jlong)(uintptr_t)km_atomic_##suffix##_alloc_bits(value); \
+} \
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Free(JNIEnv* env, jclass clazz, jlong address) { \
+    (void)env; (void)clazz; km_atomic_##suffix##_free((km_atomic_##suffix##_t*)(uintptr_t)address); \
+} \
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Size(JNIEnv* env, jclass clazz) { (void)env; (void)clazz; return (jlong)km_atomic_##suffix##_size(); } \
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Align(JNIEnv* env, jclass clazz) { (void)env; (void)clazz; return (jlong)km_atomic_##suffix##_align(); } \
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Init(JNIEnv* env, jclass clazz, jlong address, jlong low, jlong high) { \
+    (void)env; (void)clazz; km_atomic_128_bits_t value = { (uint64_t)low, (uint64_t)high }; km_atomic_##suffix##_init_bits(KM_JNI_CELL(suffix, address), value); \
+} \
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Load(JNIEnv* env, jclass clazz, jlong address, jint order) { \
+    (void)clazz; return km_jni_128_result(env, km_atomic_##suffix##_load_bits(KM_JNI_CELL(suffix, address), order), false, false); \
+} \
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Store(JNIEnv* env, jclass clazz, jlong address, jlong low, jlong high, jint order) { \
+    (void)env; (void)clazz; km_atomic_128_bits_t value = { (uint64_t)low, (uint64_t)high }; km_atomic_##suffix##_store_bits(KM_JNI_CELL(suffix, address), value, order); \
+} \
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Swap(JNIEnv* env, jclass clazz, jlong address, jlong low, jlong high, jint order) { \
+    (void)clazz; km_atomic_128_bits_t value = { (uint64_t)low, (uint64_t)high }; return km_jni_128_result(env, km_atomic_##suffix##_swap_bits(KM_JNI_CELL(suffix, address), value, order), false, false); \
+} \
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##CompareExchange(JNIEnv* env, jclass clazz, jlong address, jlong expectedLow, jlong expectedHigh, jlong desiredLow, jlong desiredHigh, jint success, jint failure, jboolean weak) { \
+    (void)clazz; km_atomic_128_bits_t expected = { (uint64_t)expectedLow, (uint64_t)expectedHigh }; km_atomic_128_bits_t desired = { (uint64_t)desiredLow, (uint64_t)desiredHigh }; km_atomic_128_bits_t previous; \
+    bool stored = weak ? km_atomic_##suffix##_compare_exchange_weak_bits(KM_JNI_CELL(suffix, address), expected, desired, success, failure, &previous) : km_atomic_##suffix##_compare_exchange_bits(KM_JNI_CELL(suffix, address), expected, desired, success, failure, &previous); \
+    return km_jni_128_result(env, previous, true, stored); \
+}
+#define KM_JNI_128_FETCH(suffix, op, name) \
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Fetch##name(JNIEnv* env, jclass clazz, jlong address, jlong low, jlong high, jint order) { \
+    (void)clazz; km_atomic_128_bits_t value = { (uint64_t)low, (uint64_t)high }; return km_jni_128_result(env, km_atomic_##suffix##_fetch_##op##_bits(KM_JNI_CELL(suffix, address), value, order), false, false); \
+}
+#define KM_JNI_128_INTEGER(suffix, maxop, minop) \
+KM_JNI_128_CORE(suffix) \
+KM_JNI_128_FETCH(suffix, add, Add) KM_JNI_128_FETCH(suffix, sub, Sub) \
+KM_JNI_128_FETCH(suffix, and, And) KM_JNI_128_FETCH(suffix, or, Or) \
+KM_JNI_128_FETCH(suffix, xor, Xor) KM_JNI_128_FETCH(suffix, nand, Nand) \
+KM_JNI_128_FETCH(suffix, maxop, Max) KM_JNI_128_FETCH(suffix, minop, Min)
+KM_JNI_128_INTEGER(i128, max, min)
+KM_JNI_128_INTEGER(u128, umax, umin)
+#endif
