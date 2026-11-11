@@ -176,6 +176,17 @@ KM_ATOMIC_INT_OPS(u64, uint64_t)
 KM_ATOMIC_INT_OPS(isize, intptr_t)
 KM_ATOMIC_INT_OPS(usize, uintptr_t)
 
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+_Static_assert(__atomic_always_lock_free(16, 0),
+    "Rust 128-bit atomics require native lock-free 16-byte operations");
+KM_ATOMIC_INT_OPS(i128, km_i128_value_t)
+KM_ATOMIC_INT_OPS(u128, km_u128_value_t)
+KM_ATOMIC_FETCH_OP(i128, max, km_i128_value_t, (prev > operand ? prev : operand))
+KM_ATOMIC_FETCH_OP(i128, min, km_i128_value_t, (prev < operand ? prev : operand))
+KM_ATOMIC_FETCH_OP(u128, umax, km_u128_value_t, (prev > operand ? prev : operand))
+KM_ATOMIC_FETCH_OP(u128, umin, km_u128_value_t, (prev < operand ? prev : operand))
+#endif
+
 KM_ATOMIC_FETCH_OP(i8, max, int8_t, (prev > operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(i8, min, int8_t, (prev < operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(i16, max, int16_t, (prev > operand ? prev : operand))

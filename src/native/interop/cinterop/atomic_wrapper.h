@@ -94,6 +94,20 @@ KM_ATOMIC_INT_OPS_DECLS(u64, uint64_t)
 KM_ATOMIC_INT_OPS_DECLS(isize, intptr_t)
 KM_ATOMIC_INT_OPS_DECLS(usize, uintptr_t)
 
+/* Rust only exposes 128-bit atomics where target_has_atomic = "128".
+ * Require native 16-byte CAS, not merely an emulated __int128 arithmetic type.
+ * These are target capability conditions, never a lock-based substitute. */
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+typedef __int128 km_i128_value_t;
+typedef unsigned __int128 km_u128_value_t;
+KM_ATOMIC_INT_OPS_DECLS(i128, km_i128_value_t)
+KM_ATOMIC_INT_OPS_DECLS(u128, km_u128_value_t)
+KM_ATOMIC_ARITH_DECL(i128, max, km_i128_value_t)
+KM_ATOMIC_ARITH_DECL(i128, min, km_i128_value_t)
+KM_ATOMIC_ARITH_DECL(u128, umax, km_u128_value_t)
+KM_ATOMIC_ARITH_DECL(u128, umin, km_u128_value_t)
+#endif
+
 KM_ATOMIC_ARITH_DECL(i8, max, int8_t)
 KM_ATOMIC_ARITH_DECL(i8, min, int8_t)
 KM_ATOMIC_ARITH_DECL(i16, max, int16_t)
