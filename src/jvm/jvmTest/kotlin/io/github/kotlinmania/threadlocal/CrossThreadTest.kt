@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.rustlang.core.cell.Cell
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -119,6 +120,41 @@ class CrossThreadTest {
                 job.join()
             } finally {
                 other.close()
+            }
+        }
+
+    // Original second crate documentation example from src/lib.rs, lines 41-64.
+    // Kotlin's shared object references lower Arc; the source Cell is the real
+    // core dependency. Each completed OS-thread job precedes the owning fold.
+    @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
+    @Test
+    fun combineThreadLocalValues() =
+        runBlocking {
+            val tls = ThreadLocal.new<Cell<UInt>>()
+            repeat(5) {
+                val thread = newSingleThreadContext("threadlocal-doc-counter")
+                try {
+                    withContext(thread) {
+                        val cell = tls.getOr { Cell.new(0u) }.read()
+                        cell.set(cell.get { it } + 1u)
+                    }
+                } finally {
+                    thread.close()
+                }
+            }
+            val values = tls.intoIter()
+            try {
+                val total =
+                    values.asSequence().fold(0u) { x, y ->
+                        try {
+                            x + y.get { it }
+                        } finally {
+                            y.rustDrop()
+                        }
+                    }
+                assertEquals(5u, total)
+            } finally {
+                values.rustDrop()
             }
         }
 }

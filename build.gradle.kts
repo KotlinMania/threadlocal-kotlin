@@ -1354,7 +1354,8 @@ val compileAtomicWasm =
         inputs.dir("src/wasm/atomic-runtime")
         inputs.files("src/native/interop/cinterop/atomic_wrapper.c", "src/native/interop/cinterop/atomic_wrapper.h")
         inputs.property("llvmBin", atomicWasmLlvm)
-        outputs.dir(atomicWasmDirectory)
+        outputs.dirs(atomicWasmDirectory.map { it.dir("kotlin") }, atomicWasmDirectory.map { it.dir("runtime") })
+        outputs.files(listOf("allocator.o", "bridge.o", "atomic_wrapper.o", "atomic-runtime.wasm").map { name -> atomicWasmDirectory.map { it.file(name) } })
         doLast { VerificationSupport.compileAtomicWasm(project, atomicWasmDirectory.get().asFile, atomicWasmLlvm.get()) }
     }
 kotlin.sourceSets.named("commonMain") {
