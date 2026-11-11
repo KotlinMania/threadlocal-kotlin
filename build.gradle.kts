@@ -1024,6 +1024,12 @@ listOf("js", "wasmJs", "wasmWasi").forEach { targetPrefix ->
 // ============================================================================
 if (jvmFfiEnabled) {
     val packageFfiJni = FfiBuildSupport.registerJniTasks(project, ffiName, ffiNameLower, projectNamespace)
+    tasks.named("compile${ffiName}Jni") {
+        inputs.files(
+            "src/native/interop/cinterop/atomic_wrapper.c",
+            "src/native/interop/cinterop/atomic_wrapper.h",
+        )
+    }
     kotlin.sourceSets.named("jvmMain") { resources.srcDir(packageFfiJni) }
 
     tasks.withType<Test>().matching { it.name == "jvmTest" || it.name == "testAndroidHostTest" }.configureEach {
@@ -1070,6 +1076,12 @@ if (jvmFfiEnabled) {
             nativeFfiCompileWrapper,
             projectKonanDataDirectory.get(),
         )
+    compileAndroidJni.configure {
+        inputs.files(
+            "src/native/interop/cinterop/atomic_wrapper.c",
+            "src/native/interop/cinterop/atomic_wrapper.h",
+        )
+    }
     extensions.getByType<KotlinMultiplatformAndroidComponentsExtension>().onVariants { variant ->
         requireNotNull(variant.sources.jniLibs).addGeneratedSourceDirectory(compileAndroidJni) { it.nativeDirectory }
     }
