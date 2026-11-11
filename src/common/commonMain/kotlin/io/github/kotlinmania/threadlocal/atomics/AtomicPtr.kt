@@ -9,7 +9,7 @@ public data class AtomicPointerValue<T>(public val value: CPointer<T>?)
 // rust-kotlin's T? pointer output is repaired to an address-bearing CPointer<T>?.
 // This is an atomic pointer VALUE, not a raw view into another memory location.
 // fromPtr/asPtr/fromMut/getMut require shared FFI storage and are not replaced
-// with copies. Their candidates and source comments are retained in tooling.
+// with copies. Their complete source is generated in org.rustlang.core.sync.atomic.
 // fetchPtrAdd/fetchPtrSub additionally need size_of<T> layout metadata, missing
 // from the current CPointer runtime. Byte arithmetic and bit tags need no guess.
 public class AtomicPtr<T>(pointer: CPointer<T>?) {

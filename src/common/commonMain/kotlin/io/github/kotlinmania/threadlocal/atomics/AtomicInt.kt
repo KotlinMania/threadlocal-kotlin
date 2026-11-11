@@ -3,14 +3,14 @@ package io.github.kotlinmania.threadlocal.atomics
 
 import kotlin.concurrent.atomics.AtomicLong as KotlinAtomicLong
 
-// Repaired from tooling/atomic-repair-2026-11-11/AtomicGenerated.kt.
+// Derived through rust-kotlin from Rust atomic.rs, then repaired for Kotlin.
 // Kotlin's atomic primitives provide sequential consistency. Using that stronger
 // ordering for Rust Relaxed/Acquire/Release/AcqRel is valid, though less efficient.
 // Rust ordering restrictions are still checked, including failed comparisons.
 // Managed objects do not have Rust's size/alignment or raw-pointer aliasing ABI.
 // fromPtr/asPtr/fromMut/getMut and mutable slice views need real FFI-backed views;
-// their generated documentation and candidates are preserved in tooling, not
-// implemented by copying values and falsely claiming shared storage.
+// canonical raw APIs live in org.rustlang.core.sync.atomic. No managed copy
+// is presented as shared raw storage.
 // AtomicIsize/AtomicUsize use Long/ULong carriers with target-width normalization.
 
 public class AtomicI8(value: Byte) {

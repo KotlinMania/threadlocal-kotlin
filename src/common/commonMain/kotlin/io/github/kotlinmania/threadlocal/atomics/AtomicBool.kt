@@ -6,7 +6,7 @@ import kotlin.concurrent.atomics.AtomicInt as KotlinAtomicInt
 // Repaired rust-kotlin output. Operations use real SeqCst Kotlin atomics,
 // strengthening weaker Rust orderings while retaining ordering validation.
 // Raw-pointer and unique-borrow views require an FFI-backed representation;
-// their generated candidates and documentation remain in tooling.
+// their complete source is generated in org.rustlang.core.sync.atomic.
 public class AtomicBool(value: Boolean) {
     private val cell = KotlinAtomicInt(if (value) 1 else 0)
 
