@@ -1,12 +1,16 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 /** Ordinary 16-byte-aligned value storage, without requiring atomic CAS16. */
 public class AlignedValue16<T>(
     value: T,
     private val layout: AtomicWideLayout<T>,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     private val storage = allocateAligned16(layout.encode(value))
     public fun asPtr(): CPointer<T> = CPointer(storage.address, wideLayout = layout)
     override fun close() = storage.close()

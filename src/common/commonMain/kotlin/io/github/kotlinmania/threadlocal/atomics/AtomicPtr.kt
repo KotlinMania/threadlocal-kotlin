@@ -2,6 +2,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 /** A present Rust Option<*mut T>, whose pointer value may itself be null. */
 public data class AtomicPointerValue<T>(
@@ -10,7 +11,10 @@ public data class AtomicPointerValue<T>(
 
 public class AtomicPtr<T> internal constructor(
     internal val cell: AtomicUsize,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(pointer: CPointer<T>?) : this(AtomicUsize(atomicWordStorage(AtomicWordKind.PTR, pointer?.address ?: 0L)))
     public fun loadVolatile(order: Ordering): CPointer<T>? = load(order)
     public fun storeVolatile(value: CPointer<T>?, order: Ordering) {

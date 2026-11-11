@@ -2,6 +2,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 /** A memory location which can be safely modified from multiple threads. */
 public class Atomic<T> private constructor(
@@ -9,7 +10,10 @@ public class Atomic<T> private constructor(
     private val storage: AtomicWordStorage?,
     private val wideLayout: AtomicWideLayout<T>?,
     private val wideStorage: AtomicWideStorage?,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: T, layout: AtomicLayout<T>) : this(layout, atomicWordStorage(layout.kind, layout.encode(value)), null, null)
     public constructor(value: T, layout: AtomicWideLayout<T>) : this(null, null, layout, atomicWideStorage(layout.signed, layout.encode(value)))
 

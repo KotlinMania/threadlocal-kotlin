@@ -2,6 +2,7 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 /** Two-word, little-significance-first carrier for the 128-bit atomic ABI. */
 public data class Atomic128Bits(
@@ -101,7 +102,10 @@ private fun AtomicWideStorage.borrow(): AtomicWideStorage =
 
 public class AtomicI128 internal constructor(
     internal val cell: AtomicWideStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Atomic128Bits) : this(atomicWideStorage(true, value))
     public override fun close() {
         cell.close()
@@ -195,7 +199,10 @@ public class AtomicI128 internal constructor(
 
 public class AtomicU128 internal constructor(
     internal val cell: AtomicWideStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Atomic128Bits) : this(atomicWideStorage(false, value))
     public override fun close() {
         cell.close()

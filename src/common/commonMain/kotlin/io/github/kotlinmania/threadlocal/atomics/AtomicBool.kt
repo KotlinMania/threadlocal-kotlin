@@ -2,10 +2,14 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 public class AtomicBool internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Boolean) : this(atomicWordStorage(AtomicWordKind.BOOL, if (value) 1L else 0L))
     public fun loadVolatile(order: Ordering): Boolean = load(order)
     public fun storeVolatile(value: Boolean, order: Ordering) {

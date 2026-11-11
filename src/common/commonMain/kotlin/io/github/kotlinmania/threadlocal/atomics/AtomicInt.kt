@@ -2,10 +2,14 @@
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.compat.CPointer
+import org.rustlang.runtime.RustDrop
 
 public class AtomicI8 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Byte) : this(atomicWordStorage(AtomicWordKind.I8, value.toLong()))
 
     public fun loadVolatile(order: Ordering): Byte = load(order)
@@ -411,7 +415,10 @@ public fun fromAtomicI8(value: Byte): AtomicI8 = AtomicI8(value)
 
 public class AtomicU8 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: UByte) : this(atomicWordStorage(AtomicWordKind.U8, value.toLong()))
 
     public fun loadVolatile(order: Ordering): UByte = load(order)
@@ -817,7 +824,10 @@ public fun fromAtomicU8(value: UByte): AtomicU8 = AtomicU8(value)
 
 public class AtomicI16 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Short) : this(atomicWordStorage(AtomicWordKind.I16, value.toLong()))
 
     public fun loadVolatile(order: Ordering): Short = load(order)
@@ -1223,7 +1233,10 @@ public fun fromAtomicI16(value: Short): AtomicI16 = AtomicI16(value)
 
 public class AtomicU16 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: UShort) : this(atomicWordStorage(AtomicWordKind.U16, value.toLong()))
 
     public fun loadVolatile(order: Ordering): UShort = load(order)
@@ -1629,7 +1642,10 @@ public fun fromAtomicU16(value: UShort): AtomicU16 = AtomicU16(value)
 
 public class AtomicI32 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Int) : this(atomicWordStorage(AtomicWordKind.I32, value.toLong()))
 
     public fun loadVolatile(order: Ordering): Int = load(order)
@@ -2035,7 +2051,10 @@ public fun fromAtomicI32(value: Int): AtomicI32 = AtomicI32(value)
 
 public class AtomicU32 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: UInt) : this(atomicWordStorage(AtomicWordKind.U32, value.toLong()))
 
     public fun loadVolatile(order: Ordering): UInt = load(order)
@@ -2441,7 +2460,10 @@ public fun fromAtomicU32(value: UInt): AtomicU32 = AtomicU32(value)
 
 public class AtomicI64 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Long) : this(atomicWordStorage(AtomicWordKind.I64, value))
 
     public fun loadVolatile(order: Ordering): Long = load(order)
@@ -2847,7 +2869,10 @@ public fun fromAtomicI64(value: Long): AtomicI64 = AtomicI64(value)
 
 public class AtomicU64 internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: ULong) : this(atomicWordStorage(AtomicWordKind.U64, value.toLong()))
 
     public fun loadVolatile(order: Ordering): ULong = load(order)
@@ -3253,7 +3278,10 @@ public fun fromAtomicU64(value: ULong): AtomicU64 = AtomicU64(value)
 
 public class AtomicIsize internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: Long) : this(atomicWordStorage(AtomicWordKind.ISIZE, normalizeAtomicIsize(value)))
 
     public fun loadVolatile(order: Ordering): Long = load(order)
@@ -3659,7 +3687,10 @@ public fun fromAtomicIsize(value: Long): AtomicIsize = AtomicIsize(value)
 
 public class AtomicUsize internal constructor(
     internal val cell: AtomicWordStorage,
-) : AutoCloseable {
+) : AutoCloseable,
+    RustDrop {
+    override fun rustDrop() = close()
+
     public constructor(value: ULong) : this(atomicWordStorage(AtomicWordKind.USIZE, normalizeAtomicUsize(value).toLong()))
 
     public fun loadVolatile(order: Ordering): ULong = load(order)

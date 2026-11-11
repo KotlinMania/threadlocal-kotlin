@@ -11,6 +11,8 @@ private fun wasmAtomicAdapter(encoded: String): dynamic =
     const names = ['i8', 'u8', 'i16', 'u16', 'i32', 'u32', 'i64', 'u64', 'isize', 'usize', 'bool', 'ptr'];
     names.forEach((name, kind) => {
         const bits = x => BigInt.asUintN(64, x);
+        api[name + 'Size'] = () => BigInt(e.km_wasm_size(kind));
+        api[name + 'Align'] = () => BigInt(e.km_wasm_align(kind));
         api[name + 'Alloc'] = value => BigInt(e.km_wasm_allocate(kind, BigInt.asIntN(64, value)));
         api[name + 'Free'] = address => e.km_wasm_release(kind, Number(address));
         api[name + 'Load'] = address => bits(e.km_wasm_load(kind, Number(address)));

@@ -123,3 +123,37 @@ uintptr_t km_wasm_wide_action(uintptr_t address, int operation, int is_signed,
 }
 uint64_t km_wasm_result_word(uintptr_t pointer, int index) { return ((uint64_t*)pointer)[index]; }
 void km_wasm_result_free(uintptr_t pointer) { free((void*)pointer); }
+size_t km_wasm_size(int kind) {
+    switch (kind) {
+        case 0: return km_atomic_i8_size();
+        case 1: return km_atomic_u8_size();
+        case 2: return km_atomic_i16_size();
+        case 3: return km_atomic_u16_size();
+        case 4: return km_atomic_i32_size();
+        case 5: return km_atomic_u32_size();
+        case 6: return km_atomic_i64_size();
+        case 7: return km_atomic_u64_size();
+        case 8: return km_atomic_isize_size();
+        case 9: return km_atomic_usize_size();
+        case 10: return km_atomic_bool_size();
+        case 11: return km_atomic_ptr_size();
+        default: abort();
+    }
+}
+size_t km_wasm_align(int kind) {
+    switch (kind) {
+        case 0: return km_atomic_i8_align();
+        case 1: return km_atomic_u8_align();
+        case 2: return km_atomic_i16_align();
+        case 3: return km_atomic_u16_align();
+        case 4: return km_atomic_i32_align();
+        case 5: return km_atomic_u32_align();
+        case 6: return km_atomic_i64_align();
+        case 7: return km_atomic_u64_align();
+        case 8: return km_atomic_isize_align();
+        case 9: return km_atomic_usize_align();
+        case 10: return km_atomic_bool_align();
+        case 11: return km_atomic_ptr_align();
+        default: abort();
+    }
+}
