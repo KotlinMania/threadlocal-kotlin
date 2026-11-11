@@ -14,7 +14,8 @@ public data class Atomic128Bits(
     }
 }
 
-public class AtomicWideLayout<T> internal constructor(
+/** A source-proven 16-byte value representation, encoded without changing its bits. */
+public class AtomicWideLayout<T> public constructor(
     public val signed: Boolean,
     internal val encode: (T) -> Atomic128Bits,
     internal val decode: (Atomic128Bits) -> T,

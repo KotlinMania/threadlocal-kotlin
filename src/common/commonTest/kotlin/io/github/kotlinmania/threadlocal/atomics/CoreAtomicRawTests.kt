@@ -30,6 +30,30 @@ public class CoreAtomicRawTests {
     }
 
     @Test
+    public fun ptrBitopsTagging() {
+        // Rust Tagme is repr(align(16)) over u128: size and alignment are both 16.
+        data class Tagme(val value: Atomic128Bits)
+        val layout = AtomicWideLayout<Tagme>(false, { it.value }, { Tagme(it) })
+        val tagme = Atomic(Tagme(Atomic128Bits.unsigned(1000uL)), layout)
+        val ptr = tagme.asPtr()
+        val atom = AtomicPtr.new(ptr)
+        val maskTag = 0b1111uL
+        val maskPtr = maskTag.inv()
+        fun tagged(bits: ULong): CPointer<Tagme> = CPointer((ptr.address.toULong() or bits).toLong())
+        check(ptr.address.toULong() and maskTag == 0uL)
+        check(atom.fetchOr(0b0111uL, SeqCst) == ptr)
+        check(atom.load(SeqCst) == tagged(0b111uL))
+        check(atom.fetchAnd(maskPtr or 0b0010uL, SeqCst) == tagged(0b111uL))
+        check(atom.load(SeqCst) == tagged(0b0010uL))
+        check(atom.fetchXor(0b1011uL, SeqCst) == tagged(0b0010uL))
+        check(atom.load(SeqCst) == tagged(0b1001uL))
+        check(atom.fetchAnd(maskPtr, SeqCst) == tagged(0b1001uL))
+        check(atom.load(SeqCst) == ptr)
+        atom.close()
+        tagme.close()
+    }
+
+    @Test
     public fun atomicVolatile() {
         val b = AtomicBool.new(true)
         val atomic = AtomicBool.fromPtrRaw(b.asPtr())
