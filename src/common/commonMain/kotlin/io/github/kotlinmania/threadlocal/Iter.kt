@@ -13,6 +13,7 @@ public class Iter<T> internal constructor(
     public operator fun iterator(): Iterator<T> = this
 
     override fun hasNext(): Boolean {
+        threadLocal.requireLive()
         if (pending != null) return true
         if (exhausted) return false
         pending = raw.nextEntry(threadLocal)
@@ -28,6 +29,7 @@ public class Iter<T> internal constructor(
     }
 
     public fun sizeHint(): SizeHint {
+        threadLocal.requireLive()
         val hint = raw.sizeHint(threadLocal)
         val buffered = if (pending == null) 0uL else 1uL
         return SizeHint(hint.lower + buffered, hint.upper?.plus(buffered))

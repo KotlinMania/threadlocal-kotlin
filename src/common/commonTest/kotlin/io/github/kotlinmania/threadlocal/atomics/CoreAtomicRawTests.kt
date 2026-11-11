@@ -9,7 +9,6 @@ import kotlin.test.Test
 public class CoreAtomicRawTests {
     @Test
     public fun ptrAddData() {
-        if (!atomicNativeAddonAvailable) return
         val num = AtomicI64.new(0L)
         val n = num.asPtr()
         val atom = AtomicPtr.new(n)
@@ -32,7 +31,6 @@ public class CoreAtomicRawTests {
 
     @Test
     public fun atomicVolatile() {
-        if (!atomicNativeAddonAvailable) return
         val b = AtomicBool.new(true)
         val atomic = AtomicBool.fromPtrRaw(b.asPtr())
         check(atomic.loadVolatile(Relaxed))
@@ -52,4 +50,5 @@ public class CoreAtomicRawTests {
         pointer.close()
         int.close()
     }
+
 }

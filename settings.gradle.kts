@@ -78,3 +78,9 @@ gradle.beforeProject {
 // The repo name lives in gradle.properties (project.name); scaffolds must not
 // hand-edit this file to rename the project.
 rootProject.name = providers.gradleProperty("project.name").get()
+
+includeBuild("../rust-lang-kotlin") {
+    dependencySubstitution {
+        substitute(module("io.github.kotlinmania:rust-lang-runtime-kmp")).using(project(":rust-lang-runtime-kmp"))
+    }
+}

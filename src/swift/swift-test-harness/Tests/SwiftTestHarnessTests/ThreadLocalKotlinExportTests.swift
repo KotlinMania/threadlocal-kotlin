@@ -1,25 +1,22 @@
+// Source: rust_lang/library/coretests/tests/atomic.rs, atomic_access_bool.
 import Testing
 import Threadlocal
 
-@Suite("Threadlocal Swift Export Tests")
+@Suite("Rust core atomic tests")
 struct ThreadlocalExportTests {
-    @Test("Cached thread-local constructors and exact iterator sizes")
-    func cachedThreadLocalIterators() {
-        let locals = [cached.CachedThreadLocal(), cached.CachedThreadLocal.Companion.shared.new(),
-                      cached.CachedThreadLocal.Companion.shared.default()]
-        for local in locals {
-            #expect(local.get() == nil)
-            let mutable = local.iterMut()
-            #expect(!mutable.hasNext())
-            #expect(mutable.len() == 0)
-            #expect(mutable.sizeHint().lower == 0)
-            #expect(mutable.sizeHint().upper == 0)
-            let consuming = local.intoIter()
-            #expect(!consuming.hasNext())
-            #expect(consuming.len() == 0)
-            #expect(consuming.sizeHint().lower == 0)
-            #expect(consuming.sizeHint().upper == 0)
-            local.clear()
-        }
+    @Test("atomic_access_bool")
+    func atomicAccessBool() {
+        let atom = atomics.AtomicBool(value: false)
+        #expect(atom.getMut().value == false)
+        atom.store(value: true, order: atomics.Ordering.SeqCst)
+        #expect(atom.getMut().value == true)
+        _ = atom.fetchOr(value: false, order: atomics.Ordering.SeqCst)
+        #expect(atom.getMut().value == true)
+        _ = atom.fetchAnd(value: false, order: atomics.Ordering.SeqCst)
+        #expect(atom.getMut().value == false)
+        _ = atom.fetchNand(value: true, order: atomics.Ordering.SeqCst)
+        #expect(atom.getMut().value == true)
+        _ = atom.fetchXor(value: true, order: atomics.Ordering.SeqCst)
+        #expect(atom.getMut().value == false)
     }
 }

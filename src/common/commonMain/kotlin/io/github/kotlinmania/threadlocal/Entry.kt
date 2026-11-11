@@ -10,6 +10,7 @@ package io.github.kotlinmania.threadlocal
 import io.github.kotlinmania.threadlocal.atomics.AtomicBool
 import io.github.kotlinmania.threadlocal.atomics.Ordering
 import kotlin.concurrent.atomics.AtomicReference
+import org.rustlang.runtime.RustDrop
 
 internal class Entry<T>(
     public var present: AtomicBool = AtomicBool.new(false),
@@ -24,12 +25,17 @@ internal class Entry<T>(
     fun take(): T = checkNotNull(value.exchange(null)).value
 
     fun write(data: T) {
-        value.store(Value(data))
+        val previous = value.exchange(Value(data))
+        (previous?.value as? RustDrop)?.rustDrop()
     }
 
     public fun drop() {
-        if (this.present.swap(false, Ordering.Relaxed)) {
-            (this.value.exchange(null)?.value as? AutoCloseable)?.close()
+        try {
+            if (this.present.swap(false, Ordering.Relaxed)) {
+                (this.value.exchange(null)?.value as? RustDrop)?.rustDrop()
+            }
+        } finally {
+            present.close()
         }
     }
 }

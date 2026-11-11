@@ -3,6 +3,7 @@ package io.github.kotlinmania.threadlocal.cached
 
 import io.github.kotlinmania.threadlocal.IntoIter
 import io.github.kotlinmania.threadlocal.IterMut
+import io.github.kotlinmania.threadlocal.MutableReference
 import io.github.kotlinmania.threadlocal.SizeHint
 import io.github.kotlinmania.threadlocal.ThreadLocal
 
@@ -14,7 +15,7 @@ import io.github.kotlinmania.threadlocal.ThreadLocal
  */
 public class CachedThreadLocal<T>(
     public var inner: ThreadLocal<T>,
-) : Iterable<T> {
+) : Iterable<MutableReference<T>> {
     public constructor() : this(ThreadLocal.new())
     override fun iterator(): CachedIterMut<T> = this.iterMut()
 
@@ -84,10 +85,10 @@ public class CachedThreadLocal<T>(
  */
 public class CachedIterMut<T>(
     public val inner: IterMut<T>,
-) : Iterator<T> {
-    public operator fun iterator(): Iterator<T> = this
+) : Iterator<MutableReference<T>> {
+    public operator fun iterator(): Iterator<MutableReference<T>> = this
     override fun hasNext(): Boolean = inner.hasNext()
-    override fun next(): T {
+    override fun next(): MutableReference<T> {
         if (!inner.hasNext()) throw NoSuchElementException()
         return inner.next()
     }

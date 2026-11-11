@@ -82,6 +82,7 @@ class CrossThreadTest {
                 local
                     .iterMut()
                     .asSequence()
+                    .map { it.value }
                     .toMutableList()
                     .also { it.sort() }
             assertEquals(listOf(1, 2, 3), sortedFromIterMut)

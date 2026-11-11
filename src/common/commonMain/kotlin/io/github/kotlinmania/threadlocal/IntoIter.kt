@@ -1,5 +1,7 @@
 package io.github.kotlinmania.threadlocal
 
+import org.rustlang.runtime.RustDrop
+
 import io.github.kotlinmania.threadlocal.atomics.Ordering
 
 /**
@@ -8,14 +10,16 @@ import io.github.kotlinmania.threadlocal.atomics.Ordering
 public class IntoIter<T> internal constructor(
     source: ThreadLocal<T>,
     internal val raw: RawIter = RawIter.new(),
-) : Iterator<T> {
-    internal val threadLocal = ThreadLocal(source.buckets, source.values)
+) : Iterator<T>, RustDrop {
+    internal val threadLocal = source.move()
 
-    init {
-        source.buckets = List(BUCKETS) { kotlin.concurrent.atomics.AtomicReference(null) }
-        source.values =
-            io.github.kotlinmania.threadlocal.atomics.AtomicUsize
-                .new(0uL)
+    override fun rustDrop() {
+        try {
+            threadLocal.rustDrop()
+        } finally {
+            pending = null
+            exhausted = true
+        }
     }
 
     private var pending: Entry<T>? = null

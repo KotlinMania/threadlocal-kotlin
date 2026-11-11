@@ -10,6 +10,8 @@ package io.github.kotlinmania.threadlocal
 import io.github.kotlinmania.threadlocal.atomics.AtomicUsize
 import io.github.kotlinmania.threadlocal.atomics.Ordering
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.AtomicInt
+import org.rustlang.runtime.RustDrop
 
 /**
  * Thread-local variable wrapper
@@ -27,13 +29,25 @@ public class ThreadLocal<T> internal constructor(
      * but is never more.
      */
     internal var values: AtomicUsize,
-) : Iterable<T> {
+) : Iterable<T>, RustDrop {
     public constructor() : this(List(BUCKETS) { AtomicReference(null) }, AtomicUsize.new(0uL))
     override fun iterator(): kotlin.collections.Iterator<T> = this.iter().iterator()
 
-    // ThreadLocal is always Sync, even if T isn't
+    private val ownership = AtomicInt(1)
+
+    internal fun requireLive() { check(ownership.load() == 1) { "ThreadLocal has been moved or dropped" } }
+
+    internal fun move(): ThreadLocal<T> {
+        requireLive()
+        val owned = ThreadLocal(buckets, values)
+        ownership.store(0)
+        return owned
+    }
+
+    override fun rustDrop() { drop() }
 
     public fun drop() {
+        if (ownership.exchange(0) == 0) return
         // Free each non-null bucket
         for (bucket in this.buckets) {
             val bucketPtr = bucket.exchange(null)
@@ -42,17 +56,16 @@ public class ThreadLocal<T> internal constructor(
             }
             deallocateBucket(bucketPtr)
         }
-        values.store(0uL, Ordering.Relaxed)
+        values.close()
     }
 
     /**
      * Returns the element for the current thread, if it exists.
      */
-    public fun get(): T? =
-        this.getInner(
-            io.github.kotlinmania.threadlocal
-                .get(),
-        )
+    public fun get(): T? {
+        requireLive()
+        return getInner(io.github.kotlinmania.threadlocal.get())
+    }
 
     /**
      * Returns the element for the current thread, or creates it if it doesn't
@@ -66,6 +79,7 @@ public class ThreadLocal<T> internal constructor(
      * added.
      */
     public fun getOrTry(create: () -> Result<T>): Result<T> {
+        requireLive()
         val thread =
             io.github.kotlinmania.threadlocal
                 .get()
@@ -90,6 +104,7 @@ public class ThreadLocal<T> internal constructor(
     }
 
     internal fun insert(thread: Thread, data: T): T {
+        requireLive()
         val bucketAtomicPtr = buckets[thread.bucket]
         var bucket = bucketAtomicPtr.load()
         if (bucket == null) {
@@ -111,7 +126,7 @@ public class ThreadLocal<T> internal constructor(
      *
      * Values shared across threads must be safe for concurrent access.
      */
-    public fun iter(): Iter<T> = Iter(threadLocal = this, raw = RawIter.new())
+    public fun iter(): Iter<T> { requireLive(); return Iter(threadLocal = this, raw = RawIter.new()) }
 
     /**
      * Returns a mutable iterator over the local values of all threads in
@@ -120,7 +135,7 @@ public class ThreadLocal<T> internal constructor(
      * Callers must ensure no other thread accesses associated values during
      * this operation.
      */
-    public fun iterMut(): IterMut<T> = IterMut(threadLocal = this, raw = RawIter.new())
+    public fun iterMut(): IterMut<T> { requireLive(); return IterMut(threadLocal = this, raw = RawIter.new()) }
 
     /**
      * Removes all thread-specific values from the `ThreadLocal`, effectively
@@ -130,11 +145,14 @@ public class ThreadLocal<T> internal constructor(
      * this operation.
      */
     public fun clear() {
+        requireLive()
         val replacement = ThreadLocal.new<T>()
         // Rust replacement constructs the new value before dropping the old one.
         this.drop()
         this.buckets = replacement.buckets
         this.values = replacement.values
+        replacement.ownership.store(0)
+        ownership.store(1)
     }
 
     public fun intoIter(): IntoIter<T> = IntoIter(this)
