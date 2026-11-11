@@ -108,7 +108,7 @@ public open class CachedIterMut<T>(public var inner: IterMut<T>) : Iterable<T> {
         return this.inner.next()
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<ULong, ULong?> {
         return this.inner.sizeHint()
     }
 }
@@ -130,7 +130,7 @@ public open class CachedIntoIter<T>(public var inner: IntoIter<T>) : Iterable<T>
         return this.inner.next()
     }
 
-    public open fun sizeHint(): Pair<Int, Int?> {
+    public open fun sizeHint(): Pair<ULong, ULong?> {
         return this.inner.sizeHint()
     }
 }

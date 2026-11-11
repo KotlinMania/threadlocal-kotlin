@@ -8,12 +8,16 @@
 
 package io.github.kotlinmania.threadlocal
 
-public open class Entry<T>(
+import io.github.kotlinmania.threadlocal.atomics.AtomicBool
+import io.github.kotlinmania.threadlocal.atomics.Ordering
+import io.github.kotlinmania.threadlocal.compat.UnsafeCell
+
+internal class Entry<T>(
     public var present: AtomicBool,
     public var value: UnsafeCell<T?>,
 ) {
     public open fun drop() {
-        if (this.present.getMut()) {
+        if (this.present.load(Ordering.Relaxed)) {
             dropInPlace(this.value.get())
         }
     }

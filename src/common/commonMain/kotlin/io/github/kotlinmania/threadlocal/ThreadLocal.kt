@@ -8,22 +8,28 @@
 
 package io.github.kotlinmania.threadlocal
 
+import io.github.kotlinmania.threadlocal.atomics.AtomicBool
+import io.github.kotlinmania.threadlocal.atomics.AtomicPtr
+import io.github.kotlinmania.threadlocal.atomics.AtomicUsize
+import io.github.kotlinmania.threadlocal.atomics.Ordering
+import io.github.kotlinmania.threadlocal.unreachable.uncheckedUnwrapOk
+
 /**
  * Thread-local variable wrapper
  *
  * See the [module-level documentation](index.html) for more.
  */
-public open class ThreadLocal<T>(
+public open class ThreadLocal<T> internal constructor(
     /**
      * The buckets in the thread local. The nth bucket contains `2 ^ n`
      * elements. Each bucket is lazily allocated.
      */
-    public var buckets: List<AtomicPtr<Entry<T>>>,
+    internal var buckets: List<AtomicPtr<Entry<T>>>,
     /**
      * The number of values in the thread local. This can be less than the real number of values,
      * but is never more.
      */
-    public var values: AtomicUsize,
+    internal var values: AtomicUsize,
 ) : Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> = this.intoIter().iterator()
 
@@ -31,9 +37,9 @@ public open class ThreadLocal<T>(
 
     public open fun drop() {
         // Free each non-null bucket
-        for ((i, bucket) in this.buckets.enumerate()) {
-            val bucketPtr = bucket.getMut()
-            val thisBucketSize = 1 shl i.toInt()
+        for ((i, bucket) in this.buckets.withIndex()) {
+            val bucketPtr = bucket.load(Ordering.Relaxed)
+            val thisBucketSize = 1uL shl i
             if ((bucketPtr == null)) {
                 continue
             }
@@ -69,8 +75,8 @@ public open class ThreadLocal<T>(
         return Result.success(this.insert(thread, create().getOrElse { return Result.failure(it) }))
     }
 
-    public open fun getInner(thread: Thread): T? {
-        val bucketPtr = this.buckets.getUnchecked(thread.bucket).load(Ordering.Acquire)
+    internal fun getInner(thread: Thread): T? {
+        val bucketPtr = this.buckets.get(thread.bucket).load(Ordering.Acquire)
         if ((bucketPtr == null)) {
             return null
         }
@@ -84,8 +90,8 @@ public open class ThreadLocal<T>(
         }
     }
 
-    public open fun insert(thread: Thread, data: T): T {
-        val bucketAtomicPtr = this.buckets.getUnchecked(thread.bucket)
+    internal fun insert(thread: Thread, data: T): T {
+        val bucketAtomicPtr = this.buckets.get(thread.bucket)
         val bucketPtr: COpaquePointer? = bucketAtomicPtr.load(Ordering.Acquire)
         // If the bucket doesn't already exist, we need to allocate it
         val bucketPtr2 =
@@ -140,7 +146,11 @@ public open class ThreadLocal<T>(
      * threads are currently accessing their associated values.
      */
     public open fun clear() {
-        this = ThreadLocal.new()
+        val replacement = ThreadLocal.new<T>()
+        // Rust replacement constructs the new value before dropping the old one.
+        this.drop()
+        this.buckets = replacement.buckets
+        this.values = replacement.values
     }
 
     public open fun intoIter(): IntoIter<T> = IntoIter(threadLocal = this, raw = RawIter.new())

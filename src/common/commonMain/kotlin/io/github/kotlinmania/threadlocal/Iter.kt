@@ -11,9 +11,9 @@ package io.github.kotlinmania.threadlocal
 /**
  * Iterator over the contents of a `ThreadLocal`.
  */
-public open class Iter<T>(
-    public var threadLocal: ThreadLocal<T>,
-    public var raw: RawIter,
+public open class Iter<T> internal constructor(
+    internal var threadLocal: ThreadLocal<T>,
+    internal var raw: RawIter,
 ) : Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
         override fun computeNext() {
@@ -26,5 +26,5 @@ public open class Iter<T>(
 
     public open fun next(): T? = this.raw.next(this.threadLocal)
 
-    public open fun sizeHint(): Pair<Int, Int?> = this.raw.sizeHint(this.threadLocal)
+    public open fun sizeHint(): Pair<ULong, ULong?> = this.raw.sizeHint(this.threadLocal)
 }

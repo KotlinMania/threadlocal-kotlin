@@ -11,9 +11,9 @@ package io.github.kotlinmania.threadlocal
 /**
  * Mutable iterator over the contents of a `ThreadLocal`.
  */
-public open class IterMut<T>(
-    public var threadLocal: ThreadLocal<T>,
-    public var raw: RawIter,
+public open class IterMut<T> internal constructor(
+    internal var threadLocal: ThreadLocal<T>,
+    internal var raw: RawIter,
 ) : Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
         override fun computeNext() {
@@ -24,9 +24,9 @@ public open class IterMut<T>(
         }
     }
 
-    public open fun next(): T? = this.raw.nextMut(this.threadLocal).map({ entry -> (entry.value.get()) })
+    public open fun next(): T? = this.raw.nextMut(this.threadLocal)?.let { entry -> entry.value.get() }
 
-    public open fun sizeHint(): Pair<Int, Int?> = this.raw.sizeHintFrozen(this.threadLocal)
+    public open fun sizeHint(): Pair<ULong, ULong?> = this.raw.sizeHintFrozen(this.threadLocal)
 
     // Manual impl so we don't call Debug on the ThreadLocal, as doing so would create a reference to
     // this thread's value that potentially aliases with a mutable reference we have given out.

@@ -8,22 +8,24 @@
 
 package io.github.kotlinmania.threadlocal
 
-public open class RawIter(
-    public var yielded: Int,
+import io.github.kotlinmania.threadlocal.atomics.Ordering
+
+internal class RawIter(
+    public var yielded: ULong,
     public var bucket: Int,
-    public var bucketSize: Int,
-    public var index: Int,
+    public var bucketSize: ULong,
+    public var index: ULong,
 ) {
     public open fun <T> next(threadLocal: ThreadLocal<T>): T? {
         while (this.bucket < BUCKETS) {
-            val bucket = threadLocal.buckets.getUnchecked(this.bucket)
+            val bucket = threadLocal.buckets[this.bucket]
             val bucket1 = bucket.load(Ordering.Acquire)
             if (!(bucket1 == null)) {
                 while (this.index < this.bucketSize) {
                     val entry = bucket1.add(this.index)
-                    this.index += 1
+                    this.index += 1uL
                     if (entry.present.load(Ordering.Acquire)) {
-                        this.yielded += 1
+                        this.yielded += 1uL
                         return (entry.value.get())
                     }
                 }
@@ -34,18 +36,18 @@ public open class RawIter(
     }
 
     public open fun <T> nextMut(threadLocal: ThreadLocal<T>): Entry<T>? {
-        if (threadLocal.values.getMut() == this.yielded) {
+        if (threadLocal.values.load(Ordering.Relaxed) == this.yielded) {
             return null
         }
         while (true) {
-            val bucket = threadLocal.buckets.getUncheckedMut(this.bucket)
-            val bucket1 = bucket.getMut()
+            val bucket = threadLocal.buckets[this.bucket]
+            val bucket1 = bucket.load(Ordering.Relaxed)
             if (!(bucket1 == null)) {
                 while (this.index < this.bucketSize) {
                     val entry = bucket1.add(this.index)
-                    this.index += 1
-                    if (entry.present.getMut()) {
-                        this.yielded += 1
+                    this.index += 1uL
+                    if (entry.present.load(Ordering.Relaxed)) {
+                        this.yielded += 1uL
                         return entry
                     }
                 }
@@ -57,21 +59,21 @@ public open class RawIter(
     public open fun nextBucket() {
         this.bucketSize = this.bucketSize shl 1
         this.bucket += 1
-        this.index = 0
+        this.index = 0uL
     }
 
-    public open fun <T> sizeHint(threadLocal: ThreadLocal<T>): Pair<Int, Int?> {
+    public open fun <T> sizeHint(threadLocal: ThreadLocal<T>): Pair<ULong, ULong?> {
         val total = threadLocal.values.load(Ordering.Acquire)
         return Pair(total - this.yielded, null)
     }
 
-    public open fun <T> sizeHintFrozen(threadLocal: ThreadLocal<T>): Pair<Int, Int?> {
-        val total = (((((threadLocal.values as Any?) as AtomicUsize?) as Any?) as Int?))!!
+    public open fun <T> sizeHintFrozen(threadLocal: ThreadLocal<T>): Pair<ULong, ULong?> {
+        val total = threadLocal.values.load(Ordering.Relaxed)
         val remaining = total - this.yielded
         return Pair(remaining, remaining)
     }
 
     public companion object {
-        public fun new(): RawIter = RawIter(yielded = 0, bucket = 0, bucketSize = 1, index = 0)
+        public fun new(): RawIter = RawIter(yielded = 0uL, bucket = 0, bucketSize = 1uL, index = 0uL)
     }
 }

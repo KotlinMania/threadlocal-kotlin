@@ -8,12 +8,14 @@
 
 package io.github.kotlinmania.threadlocal
 
+import io.github.kotlinmania.threadlocal.atomics.Ordering
+
 /**
  * An iterator that moves out of a `ThreadLocal`.
  */
-public open class IntoIter<T>(
-    public var threadLocal: ThreadLocal<T>,
-    public var raw: RawIter,
+public open class IntoIter<T> internal constructor(
+    internal var threadLocal: ThreadLocal<T>,
+    internal var raw: RawIter,
 ) : Iterable<T> {
     override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
         override fun computeNext() {
@@ -25,10 +27,12 @@ public open class IntoIter<T>(
     }
 
     public open fun next(): T? =
-        this.raw.nextMut(this.threadLocal).map({ entry ->
-            entry.present.getMut() = false
-            replace(entry.value.get(), null).assumeInit()
-        })
+        this.raw.nextMut(this.threadLocal)?.let { entry ->
+            // Exclusive ownership permits a stronger atomic access in place
+            // of Rust's unique mutable view, without creating a copied alias.
+            entry.present.store(false, Ordering.Relaxed)
+            entry.value.exchange(null)
+        }
 
-    public open fun sizeHint(): Pair<Int, Int?> = this.raw.sizeHintFrozen(this.threadLocal)
+    public open fun sizeHint(): Pair<ULong, ULong?> = this.raw.sizeHintFrozen(this.threadLocal)
 }
