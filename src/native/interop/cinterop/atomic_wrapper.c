@@ -17,6 +17,28 @@ int km_failure_order(int order) {
     }
 }
 
+/* coretests/tests/atomic.rs: atomic_compare_exchange permits all 15
+ * success/failure pairs, including Relaxed/SeqCst and Release/Acquire.
+ * Passing those pairs directly to C11 compare_exchange is undefined behavior.
+ */
+int km_compare_exchange_success_order(int success, int failure) {
+    if (failure == km_memory_order_seq_cst) {
+        return km_memory_order_seq_cst;
+    }
+    if (failure == km_memory_order_acquire || failure == km_memory_order_consume) {
+        switch (success) {
+            case km_memory_order_relaxed:
+            case km_memory_order_consume:
+                return km_memory_order_acquire;
+            case km_memory_order_release:
+                return km_memory_order_acq_rel;
+            default:
+                return success;
+        }
+    }
+    return success;
+}
+
 void km_atomic_thread_fence(int order) {
     atomic_thread_fence((memory_order)order);
 }
@@ -30,68 +52,73 @@ void km_atomic_signal_fence(int order) {
  * compare-and-swap loop, using the requested ordering for the success side
  * and the strongest valid failure ordering for the failure side.
  */
-#define KM_CAS_LOOP(suffix, ctype, derive_next)                                \
-    ctype prev = atomic_load_explicit(&cell->v,                               \
-        (memory_order)km_failure_order(order));                                \
-    for (;;) {                                                                  \
-        ctype witnessed = prev;                                                 \
-        if (atomic_compare_exchange_weak_explicit(                               \
-                &cell->v, &witnessed, (derive_next), (memory_order)order,        \
-                (memory_order)km_failure_order(order))) {                        \
-            return prev;                                                         \
-        }                                                                        \
-        prev = witnessed;                                                        \
+#define KM_CAS_LOOP(suffix, ctype, derive_next)                                    \
+    ctype prev = atomic_load_explicit(&cell->v,                                    \
+        (memory_order)km_failure_order(order));                                    \
+    for (;;) {                                                                     \
+        ctype witnessed = prev;                                                    \
+        if (atomic_compare_exchange_weak_explicit(                                 \
+                &cell->v, &witnessed, (derive_next), (memory_order)order,          \
+                (memory_order)km_failure_order(order))) {                          \
+            return prev;                                                           \
+        }                                                                          \
+        prev = witnessed;                                                          \
     }
 
-#define KM_ATOMIC_CORE_OPS(suffix, ctype)                                       \
-    size_t km_atomic_##suffix##_size(void) {                                     \
-        return sizeof(km_atomic_##suffix##_t);                                   \
-    }                                                                            \
-    void km_atomic_##suffix##_init(km_atomic_##suffix##_t* cell,                 \
-                                   ctype initial) {                             \
-        atomic_init(&cell->v, initial);                                          \
-    }                                                                            \
-    ctype km_atomic_##suffix##_load(const km_atomic_##suffix##_t* cell,          \
-                                    int order) {                                \
-        return atomic_load_explicit(&cell->v, (memory_order)order);              \
-    }                                                                            \
-    void km_atomic_##suffix##_store(km_atomic_##suffix##_t* cell,                \
-                                    ctype value, int order) {                    \
-        atomic_store_explicit(&cell->v, value, (memory_order)order);             \
-    }                                                                            \
-    ctype km_atomic_##suffix##_swap(km_atomic_##suffix##_t* cell,                 \
-                                    ctype value, int order) {                    \
-        return atomic_exchange_explicit(&cell->v, value, (memory_order)order);    \
-    }                                                                            \
-    bool km_atomic_##suffix##_compare_exchange(                                 \
-        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,            \
-        int success, int failure, ctype* out_previous) {                         \
-        ctype witnessed = expected;                                             \
-        bool stored = atomic_compare_exchange_strong_explicit(                  \
-            &cell->v, &witnessed, desired, (memory_order)success,                \
-            (memory_order)failure);                                             \
-        *out_previous = witnessed;                                              \
-        return stored;                                                           \
-    }                                                                            \
-    bool km_atomic_##suffix##_compare_exchange_weak(                            \
-        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,            \
-        int success, int failure, ctype* out_previous) {                         \
-        ctype witnessed = expected;                                             \
-        bool stored = atomic_compare_exchange_weak_explicit(                     \
-            &cell->v, &witnessed, desired, (memory_order)success,                \
-            (memory_order)failure);                                             \
-        *out_previous = witnessed;                                              \
-        return stored;                                                           \
+#define KM_ATOMIC_CORE_OPS(suffix, ctype)                                          \
+    size_t km_atomic_##suffix##_align(void) {                                      \
+        return _Alignof(km_atomic_##suffix##_t);                                   \
+    }                                                                              \
+    size_t km_atomic_##suffix##_size(void) {                                       \
+        return sizeof(km_atomic_##suffix##_t);                                     \
+    }                                                                              \
+    void km_atomic_##suffix##_init(volatile km_atomic_##suffix##_t* cell,          \
+                                   ctype initial) {                                \
+        atomic_init(&cell->v, initial);                                            \
+    }                                                                              \
+    ctype km_atomic_##suffix##_load(const volatile km_atomic_##suffix##_t* cell,   \
+                                    int order) {                                   \
+        return atomic_load_explicit(&cell->v, (memory_order)order);                \
+    }                                                                              \
+    void km_atomic_##suffix##_store(volatile km_atomic_##suffix##_t* cell,         \
+                                    ctype value, int order) {                      \
+        atomic_store_explicit(&cell->v, value, (memory_order)order);               \
+    }                                                                              \
+    ctype km_atomic_##suffix##_swap(volatile km_atomic_##suffix##_t* cell,         \
+                                    ctype value, int order) {                      \
+        return atomic_exchange_explicit(&cell->v, value, (memory_order)order);     \
+    }                                                                              \
+    bool km_atomic_##suffix##_compare_exchange(                                    \
+        volatile km_atomic_##suffix##_t* cell, ctype expected, ctype desired,      \
+        int success, int failure, ctype* out_previous) {                           \
+        ctype witnessed = expected;                                                \
+        bool stored = atomic_compare_exchange_strong_explicit(                     \
+            &cell->v, &witnessed, desired,                                         \
+            (memory_order)km_compare_exchange_success_order(success, failure),     \
+            (memory_order)failure);                                                \
+        *out_previous = witnessed;                                                 \
+        return stored;                                                             \
+    }                                                                              \
+    bool km_atomic_##suffix##_compare_exchange_weak(                               \
+        volatile km_atomic_##suffix##_t* cell, ctype expected, ctype desired,      \
+        int success, int failure, ctype* out_previous) {                           \
+        ctype witnessed = expected;                                                \
+        bool stored = atomic_compare_exchange_weak_explicit(                       \
+            &cell->v, &witnessed, desired,                                         \
+            (memory_order)km_compare_exchange_success_order(success, failure),     \
+            (memory_order)failure);                                                \
+        *out_previous = witnessed;                                                 \
+        return stored;                                                             \
     }
 
 KM_ATOMIC_CORE_OPS(bool, bool)
-bool km_atomic_bool_fetch_and(km_atomic_bool_t* cell, bool operand, int order) {
+bool km_atomic_bool_fetch_and(volatile km_atomic_bool_t* cell, bool operand, int order) {
     return atomic_fetch_and_explicit(&cell->v, operand, (memory_order)order);
 }
-bool km_atomic_bool_fetch_or(km_atomic_bool_t* cell, bool operand, int order) {
+bool km_atomic_bool_fetch_or(volatile km_atomic_bool_t* cell, bool operand, int order) {
     return atomic_fetch_or_explicit(&cell->v, operand, (memory_order)order);
 }
-bool km_atomic_bool_fetch_xor(km_atomic_bool_t* cell, bool operand, int order) {
+bool km_atomic_bool_fetch_xor(volatile km_atomic_bool_t* cell, bool operand, int order) {
     return atomic_fetch_xor_explicit(&cell->v, operand, (memory_order)order);
 }
 /*
@@ -99,43 +126,43 @@ bool km_atomic_bool_fetch_xor(km_atomic_bool_t* cell, bool operand, int order) {
  * compare-and-swap loop, because an eight-bit nand would leave the cell
  * holding values other than zero and one.
  */
-bool km_atomic_bool_fetch_nand(km_atomic_bool_t* cell, bool operand, int order) {
+bool km_atomic_bool_fetch_nand(volatile km_atomic_bool_t* cell, bool operand, int order) {
     if (operand) {
         return km_atomic_bool_fetch_xor(cell, true, order);
     }
     return km_atomic_bool_swap(cell, true, order);
 }
 
-#define KM_ATOMIC_FETCH_OP(suffix, op, ctype, derive_next)                     \
-    ctype km_atomic_##suffix##_fetch_##op(km_atomic_##suffix##_t* cell,          \
-                                          ctype operand, int order) {          \
-        (void)operand;                                                          \
-        KM_CAS_LOOP(suffix, ctype, derive_next)                                 \
+#define KM_ATOMIC_FETCH_OP(suffix, op, ctype, derive_next)                         \
+    ctype km_atomic_##suffix##_fetch_##op(volatile km_atomic_##suffix##_t* cell,   \
+                                          ctype operand, int order) {              \
+        (void)operand;                                                             \
+        KM_CAS_LOOP(suffix, ctype, derive_next)                                    \
     }
 
-#define KM_ATOMIC_INT_OPS(suffix, ctype)                                       \
-    KM_ATOMIC_CORE_OPS(suffix, ctype)                                          \
-    ctype km_atomic_##suffix##_fetch_add(km_atomic_##suffix##_t* cell,          \
-                                         ctype operand, int order) {           \
-        return atomic_fetch_add_explicit(&cell->v, operand, (memory_order)order); \
-    }                                                                           \
-    ctype km_atomic_##suffix##_fetch_sub(km_atomic_##suffix##_t* cell,          \
-                                         ctype operand, int order) {           \
-        return atomic_fetch_sub_explicit(&cell->v, operand, (memory_order)order); \
-    }                                                                           \
-    ctype km_atomic_##suffix##_fetch_and(km_atomic_##suffix##_t* cell,          \
-                                         ctype operand, int order) {           \
-        return atomic_fetch_and_explicit(&cell->v, operand, (memory_order)order); \
-    }                                                                           \
-    ctype km_atomic_##suffix##_fetch_or(km_atomic_##suffix##_t* cell,           \
-                                        ctype operand, int order) {            \
-        return atomic_fetch_or_explicit(&cell->v, operand, (memory_order)order); \
-    }                                                                           \
-    ctype km_atomic_##suffix##_fetch_xor(km_atomic_##suffix##_t* cell,          \
-                                         ctype operand, int order) {           \
-        return atomic_fetch_xor_explicit(&cell->v, operand, (memory_order)order); \
-    }                                                                           \
-    KM_ATOMIC_FETCH_OP(suffix, nand, ctype,                                    \
+#define KM_ATOMIC_INT_OPS(suffix, ctype)                                           \
+    KM_ATOMIC_CORE_OPS(suffix, ctype)                                              \
+    ctype km_atomic_##suffix##_fetch_add(volatile km_atomic_##suffix##_t* cell,    \
+                                         ctype operand, int order) {               \
+        return atomic_fetch_add_explicit(&cell->v, operand, (memory_order)order);  \
+    }                                                                              \
+    ctype km_atomic_##suffix##_fetch_sub(volatile km_atomic_##suffix##_t* cell,    \
+                                         ctype operand, int order) {               \
+        return atomic_fetch_sub_explicit(&cell->v, operand, (memory_order)order);  \
+    }                                                                              \
+    ctype km_atomic_##suffix##_fetch_and(volatile km_atomic_##suffix##_t* cell,    \
+                                         ctype operand, int order) {               \
+        return atomic_fetch_and_explicit(&cell->v, operand, (memory_order)order);  \
+    }                                                                              \
+    ctype km_atomic_##suffix##_fetch_or(volatile km_atomic_##suffix##_t* cell,     \
+                                        ctype operand, int order) {                \
+        return atomic_fetch_or_explicit(&cell->v, operand, (memory_order)order);   \
+    }                                                                              \
+    ctype km_atomic_##suffix##_fetch_xor(volatile km_atomic_##suffix##_t* cell,    \
+                                         ctype operand, int order) {               \
+        return atomic_fetch_xor_explicit(&cell->v, operand, (memory_order)order);  \
+    }                                                                              \
+    KM_ATOMIC_FETCH_OP(suffix, nand, ctype,                                        \
                        (ctype)~(prev & operand))
 
 KM_ATOMIC_INT_OPS(i8, int8_t)
@@ -172,6 +199,34 @@ KM_ATOMIC_FETCH_OP(usize, umax, uintptr_t, (prev > operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(usize, umin, uintptr_t, (prev < operand ? prev : operand))
 
 KM_ATOMIC_CORE_OPS(ptr, km_atomic_ptr_value_t)
+
+/* Do not reinterpret an _Atomic(void*) object as _Atomic(uintptr_t): the
+ * pointed-to object remains a pointer atomic, avoiding C effective-type
+ * aliasing violations. The supported native targets use flat uintptr_t
+ * pointer representations, matching Rust's address arithmetic on those targets.
+ */
+#define KM_ATOMIC_PTR_FETCH_OP(op, address_expression)                             \
+    km_atomic_ptr_value_t km_atomic_ptr_fetch_##op(                                \
+        volatile km_atomic_ptr_t* cell, uintptr_t operand, int order) {            \
+        KM_CAS_LOOP(ptr, km_atomic_ptr_value_t,                                    \
+            (volatile km_atomic_ptr_value_t)(uintptr_t)(address_expression))       \
+    }
+
+KM_ATOMIC_PTR_FETCH_OP(byte_add, (uintptr_t)prev + operand)
+KM_ATOMIC_PTR_FETCH_OP(byte_sub, (uintptr_t)prev - operand)
+KM_ATOMIC_PTR_FETCH_OP(and, (uintptr_t)prev & operand)
+KM_ATOMIC_PTR_FETCH_OP(or, (uintptr_t)prev | operand)
+KM_ATOMIC_PTR_FETCH_OP(xor, (uintptr_t)prev ^ operand)
+
+km_atomic_ptr_value_t km_atomic_ptr_fetch_ptr_add(
+    volatile km_atomic_ptr_t* cell, uintptr_t operand, size_t element_size, int order) {
+    return km_atomic_ptr_fetch_byte_add(cell, operand * (uintptr_t)element_size, order);
+}
+
+km_atomic_ptr_value_t km_atomic_ptr_fetch_ptr_sub(
+    volatile km_atomic_ptr_t* cell, uintptr_t operand, size_t element_size, int order) {
+    return km_atomic_ptr_fetch_byte_sub(cell, operand * (uintptr_t)element_size, order);
+}
 /* Rust core::hint::spin_loop architecture hints; a hint, never synchronization. */
 void km_atomic_spin_loop(void) {
 #if defined(__aarch64__)

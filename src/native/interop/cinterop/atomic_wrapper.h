@@ -13,12 +13,15 @@
  * Node N-API addon.
  *
  * Each cell is caller-allocated memory of exactly
- * sizeof(km_atomic_<t>_t) bytes; km_atomic_<t>_size reports that size and
+ * sizeof(volatile km_atomic_<t>_t) bytes; km_atomic_<t>_size reports that size and
  * km_atomic_<t>_init establishes the initial value. Allocation and release
  * are the caller's, through the workspace libc port.
  *
  * The order parameters take the km_memory_order constants, whose values are
- * the C11 memory_order values.
+ * the C11 memory_order values. Accesses use volatile atomic lvalues: this
+ * satisfies raw volatile operations and legally strengthens ordinary accesses.
+ * Rust ordering validation happens before entering this ABI; load/store and
+ * failure ordering combinations must already have been checked by the caller.
  */
 
 typedef enum {
@@ -33,40 +36,45 @@ typedef enum {
 /* The strongest ordering a failed compare-and-swap may use. */
 int km_failure_order(int order);
 
+/* Rust permits a failure order stronger than success; C11 does not. The
+ * backend strengthens only the successful side to the least valid C11 order. */
+int km_compare_exchange_success_order(int success, int failure);
+
 /* Cross-thread and single-thread fences. */
 void km_atomic_thread_fence(int order);
 void km_atomic_signal_fence(int order);
 void km_atomic_spin_loop(void);
 
-#define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                     \
-    typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                 \
-    size_t km_atomic_##suffix##_size(void);                                     \
-    void km_atomic_##suffix##_init(km_atomic_##suffix##_t* cell,                 \
-                                   ctype initial);                              \
-    ctype km_atomic_##suffix##_load(const km_atomic_##suffix##_t* cell,         \
-                                    int order);                                 \
-    void km_atomic_##suffix##_store(km_atomic_##suffix##_t* cell,               \
-                                    ctype value, int order);                   \
-    ctype km_atomic_##suffix##_swap(km_atomic_##suffix##_t* cell,               \
-                                    ctype value, int order);                    \
-    bool km_atomic_##suffix##_compare_exchange(                                 \
-        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,           \
-        int success, int failure, ctype* out_previous);                         \
-    bool km_atomic_##suffix##_compare_exchange_weak(                           \
-        km_atomic_##suffix##_t* cell, ctype expected, ctype desired,           \
+#define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                        \
+    typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                    \
+    size_t km_atomic_##suffix##_align(void);                                       \
+    size_t km_atomic_##suffix##_size(void);                                        \
+    void km_atomic_##suffix##_init(volatile km_atomic_##suffix##_t* cell,          \
+                                   ctype initial);                                 \
+    ctype km_atomic_##suffix##_load(const volatile km_atomic_##suffix##_t* cell,   \
+                                    int order);                                    \
+    void km_atomic_##suffix##_store(volatile km_atomic_##suffix##_t* cell,         \
+                                    ctype value, int order);                       \
+    ctype km_atomic_##suffix##_swap(volatile km_atomic_##suffix##_t* cell,         \
+                                    ctype value, int order);                       \
+    bool km_atomic_##suffix##_compare_exchange(                                    \
+        volatile km_atomic_##suffix##_t* cell, ctype expected, ctype desired,      \
+        int success, int failure, ctype* out_previous);                            \
+    bool km_atomic_##suffix##_compare_exchange_weak(                               \
+        volatile km_atomic_##suffix##_t* cell, ctype expected, ctype desired,      \
         int success, int failure, ctype* out_previous);
 
-#define KM_ATOMIC_ARITH_DECL(suffix, op, ctype)                                 \
-    ctype km_atomic_##suffix##_fetch_##op(km_atomic_##suffix##_t* cell,        \
+#define KM_ATOMIC_ARITH_DECL(suffix, op, ctype)                                    \
+    ctype km_atomic_##suffix##_fetch_##op(volatile km_atomic_##suffix##_t* cell,   \
                                           ctype operand, int order);
 
-#define KM_ATOMIC_INT_OPS_DECLS(suffix, ctype)                                 \
-    KM_ATOMIC_CORE_DECLS(suffix, ctype)                                        \
-    KM_ATOMIC_ARITH_DECL(suffix, add, ctype)                                   \
-    KM_ATOMIC_ARITH_DECL(suffix, sub, ctype)                                   \
-    KM_ATOMIC_ARITH_DECL(suffix, and, ctype)                                   \
-    KM_ATOMIC_ARITH_DECL(suffix, or, ctype)                                    \
-    KM_ATOMIC_ARITH_DECL(suffix, xor, ctype)                                   \
+#define KM_ATOMIC_INT_OPS_DECLS(suffix, ctype)                                     \
+    KM_ATOMIC_CORE_DECLS(suffix, ctype)                                            \
+    KM_ATOMIC_ARITH_DECL(suffix, add, ctype)                                       \
+    KM_ATOMIC_ARITH_DECL(suffix, sub, ctype)                                       \
+    KM_ATOMIC_ARITH_DECL(suffix, and, ctype)                                       \
+    KM_ATOMIC_ARITH_DECL(suffix, or, ctype)                                        \
+    KM_ATOMIC_ARITH_DECL(suffix, xor, ctype)                                       \
     KM_ATOMIC_ARITH_DECL(suffix, nand, ctype)
 
 KM_ATOMIC_CORE_DECLS(bool, bool)
@@ -110,5 +118,18 @@ KM_ATOMIC_ARITH_DECL(usize, umin, uintptr_t)
 
 typedef void* km_atomic_ptr_value_t;
 KM_ATOMIC_CORE_DECLS(ptr, km_atomic_ptr_value_t)
+
+/* Rust AtomicPtr RMW: byte arithmetic wraps at target uintptr_t width.
+ * Element arithmetic multiplies by the explicit Rust pointee size, including
+ * zero-sized types. C sizeof(void) and host-language generic guesses are never
+ * used. Every operation returns the old pointer and retains pointer atomic
+ * storage throughout the CAS loop. */
+km_atomic_ptr_value_t km_atomic_ptr_fetch_byte_add(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_byte_sub(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_ptr_add(volatile km_atomic_ptr_t* cell, uintptr_t operand, size_t element_size, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_ptr_sub(volatile km_atomic_ptr_t* cell, uintptr_t operand, size_t element_size, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_and(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_or(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
+km_atomic_ptr_value_t km_atomic_ptr_fetch_xor(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
 
 #endif
