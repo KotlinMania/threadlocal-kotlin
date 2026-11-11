@@ -5,7 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class IteratorDebugTest {
-    private class Payload(val value: Int) {
+    private class Payload(
+        val value: Int,
+    ) {
         override fun toString(): String = error("Iterator formatting must not inspect the stored value")
     }
 

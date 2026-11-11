@@ -5,20 +5,31 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-
 package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.AtomicBool
 import io.github.kotlinmania.threadlocal.atomics.Ordering
-import io.github.kotlinmania.threadlocal.compat.UnsafeCell
+import kotlin.concurrent.atomics.AtomicReference
 
 internal class Entry<T>(
-    public var present: AtomicBool,
-    public var value: UnsafeCell<T?>,
+    public var present: AtomicBool = AtomicBool.new(false),
+    public var value: AtomicReference<Value<T>?> = AtomicReference(null),
 ) {
-    public open fun drop() {
-        if (this.present.load(Ordering.Relaxed)) {
-            dropInPlace(this.value.get())
+    data class Value<T>(
+        val value: T,
+    )
+
+    fun read(): T = checkNotNull(value.load()).value
+
+    fun take(): T = checkNotNull(value.exchange(null)).value
+
+    fun write(data: T) {
+        value.store(Value(data))
+    }
+
+    public fun drop() {
+        if (this.present.swap(false, Ordering.Relaxed)) {
+            (this.value.exchange(null)?.value as? AutoCloseable)?.close()
         }
     }
 }

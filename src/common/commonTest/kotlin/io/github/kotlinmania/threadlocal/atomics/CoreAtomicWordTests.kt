@@ -7,37 +7,11 @@ import kotlin.test.Test
 // Generated Rust uint_*/int_* tests repaired for target-word carriers.
 // Literal widening and target-width inversion preserve Rust type inference.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Rust static_init: exercise actual module-level atomic initialization.
 private val staticFalse = AtomicBool.new(false)
 private val staticTrue = AtomicBool.new(true)
 private val staticInt = AtomicIsize.new(0L)
 private val staticUint = AtomicUsize.new(0uL)
-
-
 
 // Original ptrAddNull is unported: null pointers still require pointee size metadata.
 // Original ptrAddData is unported: it requires actual allocation and provenance-preserving typed pointers.

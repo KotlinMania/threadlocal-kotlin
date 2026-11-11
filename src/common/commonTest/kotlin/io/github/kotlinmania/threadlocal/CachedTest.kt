@@ -1,6 +1,9 @@
 // port-lint: tests cached.rs
 package io.github.kotlinmania.threadlocal
 
+import io.github.kotlinmania.threadlocal.cached.CachedIntoIter
+import io.github.kotlinmania.threadlocal.cached.CachedIterMut
+import io.github.kotlinmania.threadlocal.cached.CachedThreadLocal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,15 +18,15 @@ class CachedTest {
     )
 
     private fun assertSize(iterator: CachedIterMut<*>, remaining: Int) {
-        assertEquals(remaining, iterator.len())
-        assertEquals(remaining, iterator.sizeHint().lower)
-        assertEquals(remaining, iterator.sizeHint().upper)
+        assertEquals(remaining.toULong(), iterator.len())
+        assertEquals(remaining.toULong(), iterator.sizeHint().first)
+        assertEquals(remaining.toULong(), iterator.sizeHint().second)
     }
 
     private fun assertSize(iterator: CachedIntoIter<*>, remaining: Int) {
-        assertEquals(remaining, iterator.len())
-        assertEquals(remaining, iterator.sizeHint().lower)
-        assertEquals(remaining, iterator.sizeHint().upper)
+        assertEquals(remaining.toULong(), iterator.len())
+        assertEquals(remaining.toULong(), iterator.sizeHint().first)
+        assertEquals(remaining.toULong(), iterator.sizeHint().second)
     }
 
     @Test
@@ -43,10 +46,10 @@ class CachedTest {
     @Test
     fun factoriesAreLazyAndFailuresLeaveNoValue() {
         val local = CachedThreadLocal<Cell>()
-        assertTrue(local.getOrTry { TryResult(null, "failure") }.isFailure())
+        assertTrue(local.getOrTry { Result.failure(IllegalStateException("failure")) }.isFailure)
         assertNull(local.get())
         val cell = Cell(5)
-        assertSame(cell, local.getOrTry { TryResult(cell, null) }.getOrThrow())
+        assertSame(cell, local.getOrTry { Result.success(cell) }.getOrThrow())
         assertSame(cell, local.getOr { error("existing value must be reused") })
         assertSame(cell, local.getOrTry { error("existing value must be reused") }.getOrThrow())
         assertSame(cell, local.getOrDefault { error("existing value must be reused") })

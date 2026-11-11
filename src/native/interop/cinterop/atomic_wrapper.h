@@ -102,6 +102,7 @@ KM_ATOMIC_INT_OPS_DECLS(u64, uint64_t)
 KM_ATOMIC_INT_OPS_DECLS(isize, intptr_t)
 KM_ATOMIC_INT_OPS_DECLS(usize, uintptr_t)
 
+typedef struct { uint64_t low; uint64_t high; } km_atomic_128_bits_t;
 /* Rust only exposes 128-bit atomics where target_has_atomic = "128".
  * Require native 16-byte CAS, not merely an emulated __int128 arithmetic type.
  * These are target capability conditions, never a lock-based substitute. */
@@ -111,7 +112,7 @@ typedef unsigned __int128 km_u128_value_t;
 /* Portable FFI carrier: neither JNI nor Kotlin/Native needs a C __int128
  * parameter or return convention. Word order is explicit, independent of the
  * machine's byte order. */
-typedef struct { uint64_t low; uint64_t high; } km_atomic_128_bits_t;
+
 KM_ATOMIC_INT_OPS_DECLS(i128, km_i128_value_t)
 KM_ATOMIC_INT_OPS_DECLS(u128, km_u128_value_t)
 KM_ATOMIC_ARITH_DECL(i128, max, km_i128_value_t)
@@ -181,4 +182,17 @@ km_atomic_ptr_value_t km_atomic_ptr_fetch_and(volatile km_atomic_ptr_t* cell, ui
 km_atomic_ptr_value_t km_atomic_ptr_fetch_or(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
 km_atomic_ptr_value_t km_atomic_ptr_fetch_xor(volatile km_atomic_ptr_t* cell, uintptr_t operand, int order);
 
+/* Returns UINT64_MAX if allocating or registering the thread guard fails. */
+uint64_t km_thread_id_get(void);
+
+int km_atomic_has_128(void);
+void* km_atomic_wide_alloc(int is_signed, km_atomic_128_bits_t value);
+void km_atomic_wide_free(int is_signed, void* cell);
+km_atomic_128_bits_t km_atomic_wide_load(int is_signed, void* cell);
+void km_atomic_wide_store(int is_signed, void* cell, km_atomic_128_bits_t value);
+bool km_atomic_wide_compare_exchange(int is_signed, void* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, km_atomic_128_bits_t* previous);
+km_atomic_128_bits_t km_atomic_wide_fetch(int is_signed, void* cell, int operation, km_atomic_128_bits_t operand);
+
+size_t km_atomic_wide_size(void);
+size_t km_atomic_wide_align(void);
 #endif

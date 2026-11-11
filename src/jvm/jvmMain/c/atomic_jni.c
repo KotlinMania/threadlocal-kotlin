@@ -66,14 +66,14 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
     }                                                                         \
     JNIEXPORT jtype JNICALL                                                   \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Load( \
-        JNIEnv* env, jclass clazz, jlong address, jint order) {                 \
-        (void)env; (void)clazz;                                                \
+        JNIEnv* env, jclass clazz, jlong address, jint order, jobject owner) {                 \
+        (void)env; (void)clazz; (void)owner;                                                \
         return (jtype)km_atomic_##suffix##_load(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), order); \
     }                                                                         \
     JNIEXPORT void JNICALL                                                    \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Store( \
-        JNIEnv* env, jclass clazz, jlong address, jtype value, jint order) {     \
-        (void)env; (void)clazz;                                                \
+        JNIEnv* env, jclass clazz, jlong address, jtype value, jint order, jobject owner) {     \
+        (void)env; (void)clazz; (void)owner;                                                \
         km_atomic_##suffix##_store(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)value, order); \
     }                                                                         \
     JNIEXPORT jtype JNICALL                                                   \
@@ -85,8 +85,8 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
     JNIEXPORT jlongArray JNICALL                                              \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##CompareExchange( \
         JNIEnv* env, jclass clazz, jlong address, jtype expected, jtype desired, \
-        jint success, jint failure, jboolean weak) {                           \
-        (void)clazz;                                                          \
+        jint success, jint failure, jboolean weak, jobject owner) {                           \
+        (void)clazz; (void)owner;                                                          \
         ctype previous;                                                       \
         bool stored = weak                                                    \
             ? km_atomic_##suffix##_compare_exchange_weak(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)expected, (ctype)desired, success, failure, &previous) \
@@ -148,14 +148,14 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrInit(
 }
 JNIEXPORT jlong JNICALL
 Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrLoad(
-    JNIEnv* env, jclass clazz, jlong address, jint order) {
-    (void)env; (void)clazz;
+    JNIEnv* env, jclass clazz, jlong address, jint order, jobject owner) {
+    (void)env; (void)clazz; (void)owner;
     return (jlong)(uintptr_t)km_atomic_ptr_load(KM_JNI_CELL(ptr, address), order);
 }
 JNIEXPORT void JNICALL
 Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrStore(
-    JNIEnv* env, jclass clazz, jlong address, jlong value, jint order) {
-    (void)env; (void)clazz;
+    JNIEnv* env, jclass clazz, jlong address, jlong value, jint order, jobject owner) {
+    (void)env; (void)clazz; (void)owner;
     km_atomic_ptr_store(KM_JNI_CELL(ptr, address), (void*)(uintptr_t)value, order);
 }
 JNIEXPORT jlong JNICALL
@@ -167,8 +167,8 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrSwap(
 JNIEXPORT jlongArray JNICALL
 Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrCompareExchange(
     JNIEnv* env, jclass clazz, jlong address, jlong expected, jlong desired,
-    jint success, jint failure, jboolean weak) {
-    (void)clazz;
+    jint success, jint failure, jboolean weak, jobject owner) {
+    (void)clazz; (void)owner;
     void* previous;
     bool stored = weak
         ? km_atomic_ptr_compare_exchange_weak(KM_JNI_CELL(ptr, address), (void*)(uintptr_t)expected, (void*)(uintptr_t)desired, success, failure, &previous)
@@ -264,3 +264,45 @@ KM_JNI_128_FETCH(suffix, maxop, Max) KM_JNI_128_FETCH(suffix, minop, Min)
 KM_JNI_128_INTEGER(i128, max, min)
 KM_JNI_128_INTEGER(u128, umax, umin)
 #endif
+
+JNIEXPORT jlong JNICALL
+Java_io_github_kotlinmania_threadlocal_ThreadIdJni_current(JNIEnv* env, jclass clazz) {
+    (void)clazz;
+    const uint64_t id = km_thread_id_get();
+    if (id == UINT64_MAX) {
+        jclass error = (*env)->FindClass(env, "java/lang/OutOfMemoryError");
+        if (error) (*env)->ThrowNew(env, error, "Cannot allocate thread-local ID guard");
+    }
+    return (jlong)id;
+}
+
+static jlongArray km_jni_wide_result(JNIEnv* env, km_atomic_128_bits_t bits, bool stored) {
+    jlong data[3] = { (jlong)bits.low, (jlong)bits.high, stored ? 1 : 0 };
+    jlongArray result = (*env)->NewLongArray(env, 3);
+    if (result) (*env)->SetLongArrayRegion(env, result, 0, 3, data);
+    return result;
+}
+JNIEXPORT jboolean JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_supported(JNIEnv* env, jclass cls) { (void)env; (void)cls; return km_atomic_has_128() ? JNI_TRUE : JNI_FALSE; }
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_alloc(JNIEnv* env, jclass cls, jboolean sign, jlong low, jlong high) { (void)env; (void)cls; km_atomic_128_bits_t bits = { (uint64_t)low, (uint64_t)high }; return (jlong)(uintptr_t)km_atomic_wide_alloc(sign, bits); }
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_free(JNIEnv* env, jclass cls, jboolean sign, jlong address) { (void)env; (void)cls; km_atomic_wide_free(sign, (void*)(uintptr_t)address); }
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_load(JNIEnv* env, jclass cls, jboolean sign, jlong address, jobject owner) { (void)cls; (void)owner; return km_jni_wide_result(env, km_atomic_wide_load(sign, (void*)(uintptr_t)address), false); }
+JNIEXPORT void JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_store(JNIEnv* env, jclass cls, jboolean sign, jlong address, jlong low, jlong high, jobject owner) { (void)env; (void)cls; (void)owner; km_atomic_128_bits_t bits = { (uint64_t)low, (uint64_t)high }; km_atomic_wide_store(sign, (void*)(uintptr_t)address, bits); }
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_compare(JNIEnv* env, jclass cls, jboolean sign, jlong address, jlong low, jlong high, jlong new_low, jlong new_high, jobject owner) { (void)cls; (void)owner; km_atomic_128_bits_t expected = { (uint64_t)low, (uint64_t)high }, desired = { (uint64_t)new_low, (uint64_t)new_high }, previous; bool stored = km_atomic_wide_compare_exchange(sign, (void*)(uintptr_t)address, expected, desired, &previous); return km_jni_wide_result(env, previous, stored); }
+JNIEXPORT jlongArray JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_fetch(JNIEnv* env, jclass cls, jboolean sign, jlong address, jint operation, jlong low, jlong high, jobject owner) { (void)cls; (void)owner; km_atomic_128_bits_t bits = { (uint64_t)low, (uint64_t)high }; return km_jni_wide_result(env, km_atomic_wide_fetch(sign, (void*)(uintptr_t)address, operation, bits), false); }
+
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_size(JNIEnv* env, jclass cls) { (void)env; (void)cls; return (jlong)km_atomic_wide_size(); }
+JNIEXPORT jlong JNICALL Java_io_github_kotlinmania_threadlocal_atomics_AtomicWideJni_align(JNIEnv* env, jclass cls) { (void)env; (void)cls; return (jlong)km_atomic_wide_align(); }
+
+/* pthread/FLS destructor code must remain loaded while a JVM OS thread owns
+ * a guard, including when an application drops its last class-loader reference. */
+static jclass km_atomic_library_owner;
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
+    (void)reserved;
+    JNIEnv* env = NULL;
+    if ((*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
+    jclass owner = (*env)->FindClass(env, "io/github/kotlinmania/threadlocal/atomics/AtomicNativeLibrary");
+    if (!owner) return JNI_ERR;
+    km_atomic_library_owner = (jclass)(*env)->NewGlobalRef(env, owner);
+    (*env)->DeleteLocalRef(env, owner);
+    return km_atomic_library_owner ? JNI_VERSION_1_6 : JNI_ERR;
+}

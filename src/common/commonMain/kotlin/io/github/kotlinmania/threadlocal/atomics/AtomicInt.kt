@@ -1,20 +1,26 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
-import kotlin.concurrent.atomics.AtomicLong as KotlinAtomicLong
+import io.github.kotlinmania.threadlocal.compat.CPointer
 
-// Derived through rust-kotlin from Rust atomic.rs, then repaired for Kotlin.
-// Kotlin's atomic primitives provide sequential consistency. Using that stronger
-// ordering for Rust Relaxed/Acquire/Release/AcqRel is valid, though less efficient.
-// Rust ordering restrictions are still checked, including failed comparisons.
-// Managed objects do not have Rust's size/alignment or raw-pointer aliasing ABI.
-// fromPtr/asPtr/fromMut/getMut and mutable slice views need real FFI-backed views;
-// canonical raw APIs live in org.rustlang.core.sync.atomic. No managed copy
-// is presented as shared raw storage.
-// AtomicIsize/AtomicUsize use Long/ULong carriers with target-width normalization.
+public class AtomicI8 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Byte) : this(atomicWordStorage(AtomicWordKind.I8, value.toLong()))
 
-public class AtomicI8(value: Byte) {
-    private val cell = KotlinAtomicLong(value.toLong())
+    public fun loadVolatile(order: Ordering): Byte = load(order)
+    public fun storeVolatile(value: Byte, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<Byte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i8)
+
+    public fun getMut(): AtomicMutableValue<Byte> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -26,10 +32,6 @@ public class AtomicI8(value: Byte) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): Byte {
         checkAtomicLoadOrdering(order)
@@ -46,11 +48,6 @@ public class AtomicI8(value: Byte) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: Byte, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -67,14 +64,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: Byte, order: Ordering = Ordering.SeqCst): Byte {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Byte, order: Ordering = Ordering.SeqCst): Byte = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -82,13 +73,11 @@ public class AtomicI8(value: Byte) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): Byte {
-        return (cell.load()).toByte()
+        val value = (cell.load()).toByte()
+        close()
+        return value
     }
 
     /**
@@ -109,33 +98,6 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: Byte, new: Byte, success: Ordering, failure: Ordering): AtomicResult<Byte> {
         checkAtomicFailureOrdering(failure)
@@ -164,34 +126,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: Byte, new: Byte, success: Ordering, failure: Ordering): AtomicResult<Byte> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Byte, new: Byte, success: Ordering, failure: Ordering): AtomicResult<Byte> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -231,18 +167,8 @@ public class AtomicI8(value: Byte) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: Byte, new: Byte, order: Ordering): Byte {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Byte, new: Byte, order: Ordering): Byte = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -277,13 +203,6 @@ public class AtomicI8(value: Byte) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte?): AtomicResult<Byte> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -300,9 +219,7 @@ public class AtomicI8(value: Byte) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte?): AtomicResult<Byte> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte?): AtomicResult<Byte> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -336,16 +253,8 @@ public class AtomicI8(value: Byte) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Byte) -> Byte): Byte = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -359,15 +268,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toByte() }
-    }
+    public fun fetchAdd(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> (previous + value).toByte() }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -381,15 +283,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toByte() }
-    }
+    public fun fetchSub(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> (previous - value).toByte() }
 
     /**
      * Bitwise "and" with the current value.
@@ -406,15 +301,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toByte() }
-    }
+    public fun fetchAnd(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toByte() }
 
     /**
      * Bitwise "or" with the current value.
@@ -431,15 +319,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toByte() }
-    }
+    public fun fetchOr(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toByte() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -456,15 +337,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toByte() }
-    }
+    public fun fetchXor(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toByte() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -481,15 +355,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toByte() }
-    }
+    public fun fetchNand(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toByte() }
 
     /**
      * Minimum with the current value.
@@ -506,19 +373,8 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -535,19 +391,17 @@ public class AtomicI8(value: Byte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: Byte, order: Ordering): Byte = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Byte>): AtomicI8 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicI8>): List<AtomicMutableValue<Byte>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Byte>>): List<AtomicI8> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<Byte>): AtomicI8 = AtomicI8(atomicWordView(AtomicWordKind.I8, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Byte>): AtomicI8 = AtomicI8(value.cell.borrow())
+
         public fun new(value: Byte): AtomicI8 = AtomicI8(value)
     }
 }
@@ -555,8 +409,24 @@ public class AtomicI8(value: Byte) {
 public fun defaultAtomicI8(): AtomicI8 = AtomicI8(0)
 public fun fromAtomicI8(value: Byte): AtomicI8 = AtomicI8(value)
 
-public class AtomicU8(value: UByte) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicU8 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: UByte) : this(atomicWordStorage(AtomicWordKind.U8, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): UByte = load(order)
+    public fun storeVolatile(value: UByte, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<UByte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u8)
+
+    public fun getMut(): AtomicMutableValue<UByte> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -568,10 +438,6 @@ public class AtomicU8(value: UByte) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): UByte {
         checkAtomicLoadOrdering(order)
@@ -588,11 +454,6 @@ public class AtomicU8(value: UByte) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: UByte, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -609,14 +470,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: UByte, order: Ordering = Ordering.SeqCst): UByte {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: UByte, order: Ordering = Ordering.SeqCst): UByte = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -624,13 +479,11 @@ public class AtomicU8(value: UByte) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): UByte {
-        return (cell.load()).toUByte()
+        val value = (cell.load()).toUByte()
+        close()
+        return value
     }
 
     /**
@@ -651,33 +504,6 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: UByte, new: UByte, success: Ordering, failure: Ordering): AtomicResult<UByte> {
         checkAtomicFailureOrdering(failure)
@@ -706,34 +532,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: UByte, new: UByte, success: Ordering, failure: Ordering): AtomicResult<UByte> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: UByte, new: UByte, success: Ordering, failure: Ordering): AtomicResult<UByte> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -773,18 +573,8 @@ public class AtomicU8(value: UByte) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: UByte, new: UByte, order: Ordering): UByte {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: UByte, new: UByte, order: Ordering): UByte = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -819,13 +609,6 @@ public class AtomicU8(value: UByte) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte?): AtomicResult<UByte> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -842,9 +625,7 @@ public class AtomicU8(value: UByte) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte?): AtomicResult<UByte> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte?): AtomicResult<UByte> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -878,16 +659,8 @@ public class AtomicU8(value: UByte) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UByte) -> UByte): UByte = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -901,15 +674,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toUByte() }
-    }
+    public fun fetchAdd(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> (previous + value).toUByte() }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -923,15 +689,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toUByte() }
-    }
+    public fun fetchSub(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> (previous - value).toUByte() }
 
     /**
      * Bitwise "and" with the current value.
@@ -948,15 +707,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUByte() }
-    }
+    public fun fetchAnd(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUByte() }
 
     /**
      * Bitwise "or" with the current value.
@@ -973,15 +725,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUByte() }
-    }
+    public fun fetchOr(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUByte() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -998,15 +743,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUByte() }
-    }
+    public fun fetchXor(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUByte() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -1023,15 +761,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUByte() }
-    }
+    public fun fetchNand(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUByte() }
 
     /**
      * Minimum with the current value.
@@ -1048,19 +779,8 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -1077,19 +797,17 @@ public class AtomicU8(value: UByte) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: UByte, order: Ordering): UByte = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<UByte>): AtomicU8 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicU8>): List<AtomicMutableValue<UByte>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<UByte>>): List<AtomicU8> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<UByte>): AtomicU8 = AtomicU8(atomicWordView(AtomicWordKind.U8, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<UByte>): AtomicU8 = AtomicU8(value.cell.borrow())
+
         public fun new(value: UByte): AtomicU8 = AtomicU8(value)
     }
 }
@@ -1097,8 +815,24 @@ public class AtomicU8(value: UByte) {
 public fun defaultAtomicU8(): AtomicU8 = AtomicU8(0u)
 public fun fromAtomicU8(value: UByte): AtomicU8 = AtomicU8(value)
 
-public class AtomicI16(value: Short) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicI16 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Short) : this(atomicWordStorage(AtomicWordKind.I16, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): Short = load(order)
+    public fun storeVolatile(value: Short, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<Short> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i16)
+
+    public fun getMut(): AtomicMutableValue<Short> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -1110,10 +844,6 @@ public class AtomicI16(value: Short) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): Short {
         checkAtomicLoadOrdering(order)
@@ -1130,11 +860,6 @@ public class AtomicI16(value: Short) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: Short, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -1151,14 +876,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: Short, order: Ordering = Ordering.SeqCst): Short {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Short, order: Ordering = Ordering.SeqCst): Short = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -1166,13 +885,11 @@ public class AtomicI16(value: Short) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): Short {
-        return (cell.load()).toShort()
+        val value = (cell.load()).toShort()
+        close()
+        return value
     }
 
     /**
@@ -1193,33 +910,6 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: Short, new: Short, success: Ordering, failure: Ordering): AtomicResult<Short> {
         checkAtomicFailureOrdering(failure)
@@ -1248,34 +938,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: Short, new: Short, success: Ordering, failure: Ordering): AtomicResult<Short> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Short, new: Short, success: Ordering, failure: Ordering): AtomicResult<Short> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -1315,18 +979,8 @@ public class AtomicI16(value: Short) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: Short, new: Short, order: Ordering): Short {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Short, new: Short, order: Ordering): Short = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -1361,13 +1015,6 @@ public class AtomicI16(value: Short) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short?): AtomicResult<Short> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -1384,9 +1031,7 @@ public class AtomicI16(value: Short) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short?): AtomicResult<Short> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short?): AtomicResult<Short> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -1420,16 +1065,8 @@ public class AtomicI16(value: Short) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Short) -> Short): Short = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1443,15 +1080,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toShort() }
-    }
+    public fun fetchAdd(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> (previous + value).toShort() }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -1465,15 +1095,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toShort() }
-    }
+    public fun fetchSub(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> (previous - value).toShort() }
 
     /**
      * Bitwise "and" with the current value.
@@ -1490,15 +1113,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toShort() }
-    }
+    public fun fetchAnd(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toShort() }
 
     /**
      * Bitwise "or" with the current value.
@@ -1515,15 +1131,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toShort() }
-    }
+    public fun fetchOr(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toShort() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -1540,15 +1149,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toShort() }
-    }
+    public fun fetchXor(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toShort() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -1565,15 +1167,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toShort() }
-    }
+    public fun fetchNand(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toShort() }
 
     /**
      * Minimum with the current value.
@@ -1590,19 +1185,8 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -1619,19 +1203,17 @@ public class AtomicI16(value: Short) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: Short, order: Ordering): Short = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Short>): AtomicI16 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicI16>): List<AtomicMutableValue<Short>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Short>>): List<AtomicI16> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<Short>): AtomicI16 = AtomicI16(atomicWordView(AtomicWordKind.I16, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Short>): AtomicI16 = AtomicI16(value.cell.borrow())
+
         public fun new(value: Short): AtomicI16 = AtomicI16(value)
     }
 }
@@ -1639,8 +1221,24 @@ public class AtomicI16(value: Short) {
 public fun defaultAtomicI16(): AtomicI16 = AtomicI16(0)
 public fun fromAtomicI16(value: Short): AtomicI16 = AtomicI16(value)
 
-public class AtomicU16(value: UShort) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicU16 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: UShort) : this(atomicWordStorage(AtomicWordKind.U16, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): UShort = load(order)
+    public fun storeVolatile(value: UShort, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<UShort> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u16)
+
+    public fun getMut(): AtomicMutableValue<UShort> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -1652,10 +1250,6 @@ public class AtomicU16(value: UShort) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): UShort {
         checkAtomicLoadOrdering(order)
@@ -1672,11 +1266,6 @@ public class AtomicU16(value: UShort) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: UShort, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -1693,14 +1282,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: UShort, order: Ordering = Ordering.SeqCst): UShort {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: UShort, order: Ordering = Ordering.SeqCst): UShort = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -1708,13 +1291,11 @@ public class AtomicU16(value: UShort) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): UShort {
-        return (cell.load()).toUShort()
+        val value = (cell.load()).toUShort()
+        close()
+        return value
     }
 
     /**
@@ -1735,33 +1316,6 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: UShort, new: UShort, success: Ordering, failure: Ordering): AtomicResult<UShort> {
         checkAtomicFailureOrdering(failure)
@@ -1790,34 +1344,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: UShort, new: UShort, success: Ordering, failure: Ordering): AtomicResult<UShort> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: UShort, new: UShort, success: Ordering, failure: Ordering): AtomicResult<UShort> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -1857,18 +1385,8 @@ public class AtomicU16(value: UShort) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: UShort, new: UShort, order: Ordering): UShort {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: UShort, new: UShort, order: Ordering): UShort = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -1903,13 +1421,6 @@ public class AtomicU16(value: UShort) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort?): AtomicResult<UShort> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -1926,9 +1437,7 @@ public class AtomicU16(value: UShort) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort?): AtomicResult<UShort> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort?): AtomicResult<UShort> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -1962,16 +1471,8 @@ public class AtomicU16(value: UShort) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UShort) -> UShort): UShort = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -1985,15 +1486,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toUShort() }
-    }
+    public fun fetchAdd(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> (previous + value).toUShort() }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -2007,15 +1501,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toUShort() }
-    }
+    public fun fetchSub(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> (previous - value).toUShort() }
 
     /**
      * Bitwise "and" with the current value.
@@ -2032,15 +1519,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUShort() }
-    }
+    public fun fetchAnd(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUShort() }
 
     /**
      * Bitwise "or" with the current value.
@@ -2057,15 +1537,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUShort() }
-    }
+    public fun fetchOr(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUShort() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -2082,15 +1555,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUShort() }
-    }
+    public fun fetchXor(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUShort() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -2107,15 +1573,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUShort() }
-    }
+    public fun fetchNand(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUShort() }
 
     /**
      * Minimum with the current value.
@@ -2132,19 +1591,8 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -2161,19 +1609,17 @@ public class AtomicU16(value: UShort) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: UShort, order: Ordering): UShort = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<UShort>): AtomicU16 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicU16>): List<AtomicMutableValue<UShort>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<UShort>>): List<AtomicU16> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<UShort>): AtomicU16 = AtomicU16(atomicWordView(AtomicWordKind.U16, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<UShort>): AtomicU16 = AtomicU16(value.cell.borrow())
+
         public fun new(value: UShort): AtomicU16 = AtomicU16(value)
     }
 }
@@ -2181,8 +1627,24 @@ public class AtomicU16(value: UShort) {
 public fun defaultAtomicU16(): AtomicU16 = AtomicU16(0u)
 public fun fromAtomicU16(value: UShort): AtomicU16 = AtomicU16(value)
 
-public class AtomicI32(value: Int) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicI32 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Int) : this(atomicWordStorage(AtomicWordKind.I32, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): Int = load(order)
+    public fun storeVolatile(value: Int, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<Int> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i32)
+
+    public fun getMut(): AtomicMutableValue<Int> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -2194,10 +1656,6 @@ public class AtomicI32(value: Int) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): Int {
         checkAtomicLoadOrdering(order)
@@ -2214,11 +1672,6 @@ public class AtomicI32(value: Int) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: Int, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -2235,14 +1688,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: Int, order: Ordering = Ordering.SeqCst): Int {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Int, order: Ordering = Ordering.SeqCst): Int = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -2250,13 +1697,11 @@ public class AtomicI32(value: Int) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): Int {
-        return (cell.load()).toInt()
+        val value = (cell.load()).toInt()
+        close()
+        return value
     }
 
     /**
@@ -2277,33 +1722,6 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: Int, new: Int, success: Ordering, failure: Ordering): AtomicResult<Int> {
         checkAtomicFailureOrdering(failure)
@@ -2332,34 +1750,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): AtomicResult<Int> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Int, new: Int, success: Ordering, failure: Ordering): AtomicResult<Int> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -2399,18 +1791,8 @@ public class AtomicI32(value: Int) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: Int, new: Int, order: Ordering): Int {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Int, new: Int, order: Ordering): Int = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -2445,13 +1827,6 @@ public class AtomicI32(value: Int) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): AtomicResult<Int> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -2468,9 +1843,7 @@ public class AtomicI32(value: Int) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): AtomicResult<Int> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int?): AtomicResult<Int> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -2504,16 +1877,8 @@ public class AtomicI32(value: Int) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Int) -> Int): Int = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -2527,15 +1892,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> previous + value }
-    }
+    public fun fetchAdd(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> previous + value }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -2549,15 +1907,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> previous - value }
-    }
+    public fun fetchSub(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> previous - value }
 
     /**
      * Bitwise "and" with the current value.
@@ -2574,15 +1925,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toInt() }
-    }
+    public fun fetchAnd(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toInt() }
 
     /**
      * Bitwise "or" with the current value.
@@ -2599,15 +1943,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toInt() }
-    }
+    public fun fetchOr(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toInt() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -2624,15 +1961,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toInt() }
-    }
+    public fun fetchXor(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toInt() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -2649,15 +1979,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toInt() }
-    }
+    public fun fetchNand(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toInt() }
 
     /**
      * Minimum with the current value.
@@ -2674,19 +1997,8 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -2703,19 +2015,17 @@ public class AtomicI32(value: Int) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: Int, order: Ordering): Int = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Int>): AtomicI32 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicI32>): List<AtomicMutableValue<Int>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Int>>): List<AtomicI32> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<Int>): AtomicI32 = AtomicI32(atomicWordView(AtomicWordKind.I32, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Int>): AtomicI32 = AtomicI32(value.cell.borrow())
+
         public fun new(value: Int): AtomicI32 = AtomicI32(value)
     }
 }
@@ -2723,8 +2033,24 @@ public class AtomicI32(value: Int) {
 public fun defaultAtomicI32(): AtomicI32 = AtomicI32(0)
 public fun fromAtomicI32(value: Int): AtomicI32 = AtomicI32(value)
 
-public class AtomicU32(value: UInt) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicU32 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: UInt) : this(atomicWordStorage(AtomicWordKind.U32, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): UInt = load(order)
+    public fun storeVolatile(value: UInt, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<UInt> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u32)
+
+    public fun getMut(): AtomicMutableValue<UInt> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -2736,10 +2062,6 @@ public class AtomicU32(value: UInt) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): UInt {
         checkAtomicLoadOrdering(order)
@@ -2756,11 +2078,6 @@ public class AtomicU32(value: UInt) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: UInt, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -2777,14 +2094,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: UInt, order: Ordering = Ordering.SeqCst): UInt {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: UInt, order: Ordering = Ordering.SeqCst): UInt = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -2792,13 +2103,11 @@ public class AtomicU32(value: UInt) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): UInt {
-        return (cell.load()).toUInt()
+        val value = (cell.load()).toUInt()
+        close()
+        return value
     }
 
     /**
@@ -2819,33 +2128,6 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: UInt, new: UInt, success: Ordering, failure: Ordering): AtomicResult<UInt> {
         checkAtomicFailureOrdering(failure)
@@ -2874,34 +2156,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: UInt, new: UInt, success: Ordering, failure: Ordering): AtomicResult<UInt> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: UInt, new: UInt, success: Ordering, failure: Ordering): AtomicResult<UInt> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -2941,18 +2197,8 @@ public class AtomicU32(value: UInt) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: UInt, new: UInt, order: Ordering): UInt {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: UInt, new: UInt, order: Ordering): UInt = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -2987,13 +2233,6 @@ public class AtomicU32(value: UInt) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt?): AtomicResult<UInt> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -3010,9 +2249,7 @@ public class AtomicU32(value: UInt) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt?): AtomicResult<UInt> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt?): AtomicResult<UInt> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -3046,16 +2283,8 @@ public class AtomicU32(value: UInt) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (UInt) -> UInt): UInt = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3069,15 +2298,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> previous + value }
-    }
+    public fun fetchAdd(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> previous + value }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -3091,15 +2313,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> previous - value }
-    }
+    public fun fetchSub(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> previous - value }
 
     /**
      * Bitwise "and" with the current value.
@@ -3116,15 +2331,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUInt() }
-    }
+    public fun fetchAnd(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toUInt() }
 
     /**
      * Bitwise "or" with the current value.
@@ -3141,15 +2349,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUInt() }
-    }
+    public fun fetchOr(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toUInt() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -3166,15 +2367,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUInt() }
-    }
+    public fun fetchXor(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toUInt() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -3191,15 +2385,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUInt() }
-    }
+    public fun fetchNand(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toUInt() }
 
     /**
      * Minimum with the current value.
@@ -3216,19 +2403,8 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -3245,19 +2421,17 @@ public class AtomicU32(value: UInt) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: UInt, order: Ordering): UInt = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<UInt>): AtomicU32 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicU32>): List<AtomicMutableValue<UInt>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<UInt>>): List<AtomicU32> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<UInt>): AtomicU32 = AtomicU32(atomicWordView(AtomicWordKind.U32, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<UInt>): AtomicU32 = AtomicU32(value.cell.borrow())
+
         public fun new(value: UInt): AtomicU32 = AtomicU32(value)
     }
 }
@@ -3265,8 +2439,24 @@ public class AtomicU32(value: UInt) {
 public fun defaultAtomicU32(): AtomicU32 = AtomicU32(0u)
 public fun fromAtomicU32(value: UInt): AtomicU32 = AtomicU32(value)
 
-public class AtomicI64(value: Long) {
-    private val cell = KotlinAtomicLong(value)
+public class AtomicI64 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Long) : this(atomicWordStorage(AtomicWordKind.I64, value))
+
+    public fun loadVolatile(order: Ordering): Long = load(order)
+    public fun storeVolatile(value: Long, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i64)
+
+    public fun getMut(): AtomicMutableValue<Long> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -3278,10 +2468,6 @@ public class AtomicI64(value: Long) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): Long {
         checkAtomicLoadOrdering(order)
@@ -3298,11 +2484,6 @@ public class AtomicI64(value: Long) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: Long, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -3319,14 +2500,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: Long, order: Ordering = Ordering.SeqCst): Long {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Long, order: Ordering = Ordering.SeqCst): Long = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -3334,13 +2509,11 @@ public class AtomicI64(value: Long) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): Long {
-        return cell.load()
+        val value = cell.load()
+        close()
+        return value
     }
 
     /**
@@ -3361,33 +2534,6 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
         checkAtomicFailureOrdering(failure)
@@ -3416,34 +2562,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -3483,18 +2603,8 @@ public class AtomicI64(value: Long) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -3529,13 +2639,6 @@ public class AtomicI64(value: Long) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -3552,9 +2655,7 @@ public class AtomicI64(value: Long) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -3588,16 +2689,8 @@ public class AtomicI64(value: Long) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -3611,15 +2704,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> previous + value }
-    }
+    public fun fetchAdd(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> previous + value }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -3633,15 +2719,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> previous - value }
-    }
+    public fun fetchSub(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> previous - value }
 
     /**
      * Bitwise "and" with the current value.
@@ -3658,15 +2737,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> previous and value }
-    }
+    public fun fetchAnd(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> previous and value }
 
     /**
      * Bitwise "or" with the current value.
@@ -3683,15 +2755,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> previous or value }
-    }
+    public fun fetchOr(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> previous or value }
 
     /**
      * Bitwise "xor" with the current value.
@@ -3708,15 +2773,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> previous xor value }
-    }
+    public fun fetchXor(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> previous xor value }
 
     /**
      * Bitwise "nand" with the current value.
@@ -3733,15 +2791,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous and value).inv() }
-    }
+    public fun fetchNand(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> (previous and value).inv() }
 
     /**
      * Minimum with the current value.
@@ -3758,19 +2809,8 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -3787,19 +2827,17 @@ public class AtomicI64(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Long>): AtomicI64 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicI64>): List<AtomicMutableValue<Long>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Long>>): List<AtomicI64> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<Long>): AtomicI64 = AtomicI64(atomicWordView(AtomicWordKind.I64, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Long>): AtomicI64 = AtomicI64(value.cell.borrow())
+
         public fun new(value: Long): AtomicI64 = AtomicI64(value)
     }
 }
@@ -3807,8 +2845,24 @@ public class AtomicI64(value: Long) {
 public fun defaultAtomicI64(): AtomicI64 = AtomicI64(0L)
 public fun fromAtomicI64(value: Long): AtomicI64 = AtomicI64(value)
 
-public class AtomicU64(value: ULong) {
-    private val cell = KotlinAtomicLong(value.toLong())
+public class AtomicU64 internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: ULong) : this(atomicWordStorage(AtomicWordKind.U64, value.toLong()))
+
+    public fun loadVolatile(order: Ordering): ULong = load(order)
+    public fun storeVolatile(value: ULong, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u64)
+
+    public fun getMut(): AtomicMutableValue<ULong> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -3820,10 +2874,6 @@ public class AtomicU64(value: ULong) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): ULong {
         checkAtomicLoadOrdering(order)
@@ -3840,11 +2890,6 @@ public class AtomicU64(value: ULong) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: ULong, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -3861,14 +2906,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: ULong, order: Ordering = Ordering.SeqCst): ULong {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: ULong, order: Ordering = Ordering.SeqCst): ULong = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -3876,13 +2915,11 @@ public class AtomicU64(value: ULong) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): ULong {
-        return (cell.load()).toULong()
+        val value = (cell.load()).toULong()
+        close()
+        return value
     }
 
     /**
@@ -3903,33 +2940,6 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
         checkAtomicFailureOrdering(failure)
@@ -3958,34 +2968,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -4025,18 +3009,8 @@ public class AtomicU64(value: ULong) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -4071,13 +3045,6 @@ public class AtomicU64(value: ULong) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -4094,9 +3061,7 @@ public class AtomicU64(value: ULong) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -4130,16 +3095,8 @@ public class AtomicU64(value: ULong) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -4153,15 +3110,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> previous + value }
-    }
+    public fun fetchAdd(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> previous + value }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -4175,15 +3125,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> previous - value }
-    }
+    public fun fetchSub(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> previous - value }
 
     /**
      * Bitwise "and" with the current value.
@@ -4200,15 +3143,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toULong() }
-    }
+    public fun fetchAnd(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toULong() }
 
     /**
      * Bitwise "or" with the current value.
@@ -4225,15 +3161,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toULong() }
-    }
+    public fun fetchOr(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toULong() }
 
     /**
      * Bitwise "xor" with the current value.
@@ -4250,15 +3179,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toULong() }
-    }
+    public fun fetchXor(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toULong() }
 
     /**
      * Bitwise "nand" with the current value.
@@ -4275,15 +3197,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toULong() }
-    }
+    public fun fetchNand(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toULong() }
 
     /**
      * Minimum with the current value.
@@ -4300,19 +3215,8 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
-    }
+    public fun fetchMin(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
 
     /**
      * Maximum with the current value.
@@ -4329,19 +3233,17 @@ public class AtomicU64(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
-    }
+    public fun fetchMax(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<ULong>): AtomicU64 = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicU64>): List<AtomicMutableValue<ULong>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<ULong>>): List<AtomicU64> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<ULong>): AtomicU64 = AtomicU64(atomicWordView(AtomicWordKind.U64, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<ULong>): AtomicU64 = AtomicU64(value.cell.borrow())
+
         public fun new(value: ULong): AtomicU64 = AtomicU64(value)
     }
 }
@@ -4349,8 +3251,24 @@ public class AtomicU64(value: ULong) {
 public fun defaultAtomicU64(): AtomicU64 = AtomicU64(0uL)
 public fun fromAtomicU64(value: ULong): AtomicU64 = AtomicU64(value)
 
-public class AtomicIsize(value: Long) {
-    private val cell = KotlinAtomicLong(normalizeAtomicIsize(value))
+public class AtomicIsize internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Long) : this(atomicWordStorage(AtomicWordKind.ISIZE, normalizeAtomicIsize(value)))
+
+    public fun loadVolatile(order: Ordering): Long = load(order)
+    public fun storeVolatile(value: Long, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.isize)
+
+    public fun getMut(): AtomicMutableValue<Long> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -4362,10 +3280,6 @@ public class AtomicIsize(value: Long) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): Long {
         checkAtomicLoadOrdering(order)
@@ -4382,11 +3296,6 @@ public class AtomicIsize(value: Long) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: Long, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -4403,14 +3312,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: Long, order: Ordering = Ordering.SeqCst): Long {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Long, order: Ordering = Ordering.SeqCst): Long = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -4418,13 +3321,11 @@ public class AtomicIsize(value: Long) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): Long {
-        return normalizeAtomicIsize(cell.load())
+        val value = normalizeAtomicIsize(cell.load())
+        close()
+        return value
     }
 
     /**
@@ -4445,33 +3346,6 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
         checkAtomicFailureOrdering(failure)
@@ -4500,34 +3374,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Long, new: Long, success: Ordering, failure: Ordering): AtomicResult<Long> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -4567,18 +3415,8 @@ public class AtomicIsize(value: Long) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Long, new: Long, order: Ordering): Long = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -4613,13 +3451,6 @@ public class AtomicIsize(value: Long) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -4636,9 +3467,7 @@ public class AtomicIsize(value: Long) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long?): AtomicResult<Long> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -4672,16 +3501,8 @@ public class AtomicIsize(value: Long) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Long) -> Long): Long = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -4695,15 +3516,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous + value) }
-    }
+    public fun fetchAdd(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous + value) }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -4717,15 +3531,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous - value) }
-    }
+    public fun fetchSub(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous - value) }
 
     /**
      * Bitwise "and" with the current value.
@@ -4742,15 +3549,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous and value) }
-    }
+    public fun fetchAnd(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous and value) }
 
     /**
      * Bitwise "or" with the current value.
@@ -4767,15 +3567,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous or value) }
-    }
+    public fun fetchOr(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous or value) }
 
     /**
      * Bitwise "xor" with the current value.
@@ -4792,15 +3585,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous xor value) }
-    }
+    public fun fetchXor(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous xor value) }
 
     /**
      * Bitwise "nand" with the current value.
@@ -4817,15 +3603,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous and value).inv()) }
-    }
+    public fun fetchNand(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous and value).inv()) }
 
     /**
      * Minimum with the current value.
@@ -4842,19 +3621,8 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicIsize(value)) }
-    }
+    public fun fetchMin(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicIsize(value)) }
 
     /**
      * Maximum with the current value.
@@ -4871,19 +3639,17 @@ public class AtomicIsize(value: Long) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicIsize(value)) }
-    }
+    public fun fetchMax(value: Long, order: Ordering): Long = update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicIsize(value)) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Long>): AtomicIsize = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicIsize>): List<AtomicMutableValue<Long>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Long>>): List<AtomicIsize> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<Long>): AtomicIsize = AtomicIsize(atomicWordView(AtomicWordKind.ISIZE, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Long>): AtomicIsize = AtomicIsize(value.cell.borrow())
+
         public fun new(value: Long): AtomicIsize = AtomicIsize(value)
     }
 }
@@ -4891,8 +3657,24 @@ public class AtomicIsize(value: Long) {
 public fun defaultAtomicIsize(): AtomicIsize = AtomicIsize(0L)
 public fun fromAtomicIsize(value: Long): AtomicIsize = AtomicIsize(value)
 
-public class AtomicUsize(value: ULong) {
-    private val cell = KotlinAtomicLong(normalizeAtomicUsize(value).toLong())
+public class AtomicUsize internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: ULong) : this(atomicWordStorage(AtomicWordKind.USIZE, normalizeAtomicUsize(value).toLong()))
+
+    public fun loadVolatile(order: Ordering): ULong = load(order)
+    public fun storeVolatile(value: ULong, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+
+    public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.usize)
+
+    public fun getMut(): AtomicMutableValue<ULong> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the atomic integer.
@@ -4904,10 +3686,6 @@ public class AtomicUsize(value: ULong) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * assertEq(someVar.load(Ordering::Relaxed), 5);
-     * ```kotlin
      */
     public fun load(order: Ordering = Ordering.SeqCst): ULong {
         checkAtomicLoadOrdering(order)
@@ -4924,11 +3702,6 @@ public class AtomicUsize(value: ULong) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * someVar.store(10, Ordering::Relaxed);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
     public fun store(value: ULong, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
@@ -4945,14 +3718,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.swap(10, Ordering::Relaxed), 5);
-     * ```kotlin
      */
-    public fun swap(value: ULong, order: Ordering = Ordering.SeqCst): ULong {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: ULong, order: Ordering = Ordering.SeqCst): ULong = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -4960,13 +3727,11 @@ public class AtomicUsize(value: ULong) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * assertEq(someVar.intoInner(), 5);
-     * ```kotlin
      */
     public fun intoInner(): ULong {
-        return normalizeAtomicUsize((cell.load()).toULong())
+        val value = normalizeAtomicUsize((cell.load()).toULong())
+        close()
+        return value
     }
 
     /**
@@ -4987,33 +3752,6 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareExchange(5, 10,
-     *                                      Ordering::Acquire,
-     *                                      Ordering::Relaxed),
-     *            Ok(5));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareExchange(6, 12,
-     *                                      Ordering::SeqCst,
-     *                                      Ordering::Acquire),
-     *            Err(10));
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim !This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
     public fun compareExchange(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
         checkAtomicFailureOrdering(failure)
@@ -5042,34 +3780,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * let mut old = val.load(Ordering::Relaxed);
-     * loop {
-     *     let new = old * 2;
-     *     match val.compareExchangeWeak(old, new, Ordering::SeqCst, Ordering::Relaxed) {
-     *         Ok(_) => break,
-     *         Err(x) => old = x,
-     *     }
-     * }
-     * ```kotlin
-     *
-     * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
-     * of CAS operations.In particular, a load of the value followed by a successful
-     * `compareExchange` with the previous load *does not ensure* that other threads have not
-     * changed the value in the interim.This is usually important when the * equality * check in
-     * the `compareExchange` is being used to check the *identity* of a value, but equality
-     * does not necessarily imply identity.This is a particularly common case for pointers, as
-     * a pointer holding the same address does not imply that the same object exists at that
-     * address! In this case, `compareExchange` can lead to the [ABA problem].
-     *
-     * [ABA Problem]: https:
-     * [compare - and - swap operation]: https:
-     * ```
      */
-    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: ULong, new: ULong, success: Ordering, failure: Ordering): AtomicResult<ULong> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the atomic integer if the current value is the same as
@@ -5109,18 +3821,8 @@ public class AtomicUsize(value: ULong) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * assertEq(someVar.compareAndSwap(5, 10, Ordering::Relaxed), 5);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     *
-     * assertEq(someVar.compareAndSwap(6, 12, Ordering::Relaxed), 10);
-     * assertEq(someVar.load(Ordering::Relaxed), 10);
-     * ```kotlin
      */
-    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: ULong, new: ULong, order: Ordering): ULong = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -5155,13 +3857,6 @@ public class AtomicUsize(value: ULong) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |_| None), Err(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(7));
-     * assertEq(x.tryUpdate(Ordering::SeqCst, Ordering::SeqCst, |x| Some(x + 1)), Ok(8));
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -5178,9 +3873,7 @@ public class AtomicUsize(value: ULong) {
      * An alias for
      * .
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong?): AtomicResult<ULong> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -5214,16 +3907,8 @@ public class AtomicUsize(value: ULong) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 7);
-     * assertEq(x.update(Ordering::SeqCst, Ordering::SeqCst, |x| x + 1), 8);
-     * assertEq(x.load(Ordering::SeqCst), 9);
-     * ```kotlin
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (ULong) -> ULong): ULong = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Adds to the current value, returning the previous value.
@@ -5237,15 +3922,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAdd(10, Ordering::SeqCst), 0);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchAdd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous + value) }
-    }
+    public fun fetchAdd(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous + value) }
 
     /**
      * Subtracts from the current value, returning the previous value.
@@ -5259,15 +3937,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchSub(10, Ordering::SeqCst), 20);
-     * assertEq(foo.load(Ordering::SeqCst), 10);
-     * ```kotlin
      */
-    public fun fetchSub(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous - value) }
-    }
+    public fun fetchSub(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous - value) }
 
     /**
      * Bitwise "and" with the current value.
@@ -5284,15 +3955,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchAnd(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b100001);
-     * ```kotlin
      */
-    public fun fetchAnd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() and value.toLong()).toULong()) }
-    }
+    public fun fetchAnd(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() and value.toLong()).toULong()) }
 
     /**
      * Bitwise "or" with the current value.
@@ -5309,15 +3973,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchOr(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b111111);
-     * ```kotlin
      */
-    public fun fetchOr(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() or value.toLong()).toULong()) }
-    }
+    public fun fetchOr(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() or value.toLong()).toULong()) }
 
     /**
      * Bitwise "xor" with the current value.
@@ -5334,15 +3991,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchXor(0b110011, Ordering::SeqCst), 0b101101);
-     * assertEq(foo.load(Ordering::SeqCst), 0b011110);
-     * ```kotlin
      */
-    public fun fetchXor(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() xor value.toLong()).toULong()) }
-    }
+    public fun fetchXor(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous.toLong() xor value.toLong()).toULong()) }
 
     /**
      * Bitwise "nand" with the current value.
@@ -5359,15 +4009,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchNand(0x31, Ordering::SeqCst), 0x13);
-     * assertEq(foo.load(Ordering::SeqCst), !(0x13 & 0x31));
-     * ```kotlin
      */
-    public fun fetchNand(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(((previous.toLong() and value.toLong()).inv()).toULong()) }
-    }
+    public fun fetchNand(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(((previous.toLong() and value.toLong()).inv()).toULong()) }
 
     /**
      * Minimum with the current value.
@@ -5384,19 +4027,8 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMin(42, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 23);
-     * assertEq(foo.fetchMin(22, Ordering::Relaxed), 23);
-     * assertEq(foo.load(Ordering::Relaxed), 22);
-     * ```kotlin
-     * If you want to obtain the minimum value in one step, you can import the following: val bar = 12; val minFoo = foo.fetchMin(bar, Ordering.SeqCst).min(bar); assertEq(minFoo, 12);
-     * ```
      */
-    public fun fetchMin(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicUsize(value)) }
-    }
+    public fun fetchMin(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicUsize(value)) }
 
     /**
      * Maximum with the current value.
@@ -5413,19 +4045,17 @@ public class AtomicUsize(value: ULong) {
      *
      * **Note**: This method is only available on platforms that support atomic operations on
      *
-     * # Examples
-     *
-     * assertEq(foo.fetchMax(42, Ordering::SeqCst), 23);
-     * assertEq(foo.load(Ordering::SeqCst), 42);
-     * ```kotlin
-     * If you want to obtain the maximum value in one step, you can import the following: val bar = 42; val maxFoo = foo.fetchMax(bar, Ordering.SeqCst).max(bar); assert(maxFoo == 42);
-     * ```
      */
-    public fun fetchMax(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicUsize(value)) }
-    }
+    public fun fetchMax(value: ULong, order: Ordering): ULong = update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicUsize(value)) }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<ULong>): AtomicUsize = fromPtr(pointer)
+
+        public fun getMutSlice(values: List<AtomicUsize>): List<AtomicMutableValue<ULong>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<ULong>>): List<AtomicUsize> = values.map { fromMut(it) }
+        public fun fromPtr(pointer: CPointer<ULong>): AtomicUsize = AtomicUsize(atomicWordView(AtomicWordKind.USIZE, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<ULong>): AtomicUsize = AtomicUsize(value.cell.borrow())
+
         public fun new(value: ULong): AtomicUsize = AtomicUsize(value)
     }
 }

@@ -1,30 +1,37 @@
-// Copyright 2017 Amanieu d'Antras
-//
-// Licensed under the Apache License, Version 2.0, <LICENSE-APACHE or
-// http://apache.org/licenses/LICENSE-2.0> or the MIT license <LICENSE-MIT or
-// http://opensource.org/licenses/MIT>, at your option. This file may not be
-// copied, modified, or distributed except according to those terms.
-
-
 package io.github.kotlinmania.threadlocal
+
+import io.github.kotlinmania.threadlocal.atomics.Ordering
 
 /**
  * Iterator over the contents of a `ThreadLocal`.
  */
-public open class Iter<T> internal constructor(
-    internal var threadLocal: ThreadLocal<T>,
-    internal var raw: RawIter,
-) : Iterable<T> {
-    override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@Iter.next()) {
-                null -> done()
-                else -> setNext(v)
-            }
-        }
+public class Iter<T> internal constructor(
+    internal val threadLocal: ThreadLocal<T>,
+    internal val raw: RawIter = RawIter.new(),
+) : Iterator<T> {
+    private var pending: Entry<T>? = null
+    private var exhausted = false
+
+    public operator fun iterator(): Iterator<T> = this
+
+    override fun hasNext(): Boolean {
+        if (pending != null) return true
+        if (exhausted) return false
+        pending = raw.nextEntry(threadLocal)
+        if (pending == null) exhausted = true
+        return !exhausted
     }
 
-    public open fun next(): T? = this.raw.next(this.threadLocal)
+    override fun next(): T {
+        if (!hasNext()) throw NoSuchElementException()
+        val entry = checkNotNull(pending)
+        pending = null
+        return entry.read()
+    }
 
-    public open fun sizeHint(): Pair<ULong, ULong?> = this.raw.sizeHint(this.threadLocal)
+    public fun sizeHint(): Pair<ULong, ULong?> {
+        val hint = raw.sizeHint(threadLocal)
+        val buffered = if (pending == null) 0uL else 1uL
+        return Pair(hint.first + buffered, hint.second?.plus(buffered))
+    }
 }

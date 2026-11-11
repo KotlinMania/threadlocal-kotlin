@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package io.github.kotlinmania.threadlocal.atomics
 
 import atomic.cinterop.km_atomic_bool_init

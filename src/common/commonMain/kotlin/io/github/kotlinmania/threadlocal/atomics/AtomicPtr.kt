@@ -4,16 +4,25 @@ package io.github.kotlinmania.threadlocal.atomics
 import io.github.kotlinmania.threadlocal.compat.CPointer
 
 /** A present Rust Option<*mut T>, whose pointer value may itself be null. */
-public data class AtomicPointerValue<T>(public val value: CPointer<T>?)
+public data class AtomicPointerValue<T>(
+    public val value: CPointer<T>?,
+)
 
-// rust-kotlin's T? pointer output is repaired to an address-bearing CPointer<T>?.
-// This is an atomic pointer VALUE, not a raw view into another memory location.
-// fromPtr/asPtr/fromMut/getMut require shared FFI storage and are not replaced
-// with copies. Their complete source is generated in org.rustlang.core.sync.atomic.
-// fetchPtrAdd/fetchPtrSub additionally need size_of<T> layout metadata, missing
-// from the current CPointer runtime. Byte arithmetic and bit tags need no guess.
-public class AtomicPtr<T>(pointer: CPointer<T>?) {
-    private val cell = AtomicUsize(pointer?.address?.toULong() ?: 0uL)
+public class AtomicPtr<T> internal constructor(
+    internal val cell: AtomicUsize,
+) : AutoCloseable {
+    public constructor(pointer: CPointer<T>?) : this(AtomicUsize(atomicWordStorage(AtomicWordKind.PTR, pointer?.address ?: 0L)))
+    public fun loadVolatile(order: Ordering): CPointer<T>? = load(order)
+    public fun storeVolatile(value: CPointer<T>?, order: Ordering) {
+        store(value, order)
+    }
+    public override fun close() {
+        cell.close()
+    }
+    public fun asPtr(): CPointer<CPointer<T>?> = CPointer(checkNotNull(cell.cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.pointer())
+    public fun getMut(): AtomicMutableValue<CPointer<T>?> = AtomicMutableValue({ load(Ordering.Relaxed) }, { store(it, Ordering.Relaxed) }, cell.cell)
+    public fun fetchPtrAdd(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteAdd(value * elementSize, order)
+    public fun fetchPtrSub(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteSub(value * elementSize, order)
 
     private fun pointer(bits: ULong): CPointer<T>? =
         if (bits == 0uL) null else CPointer(bits.toLong())
@@ -28,20 +37,8 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val value = somePtr.load(Ordering.Relaxed)
-     * ```
      */
-    public fun load(order: Ordering = Ordering.SeqCst): CPointer<T>? {
-        return pointer(cell.load(order))
-    }
+    public fun load(order: Ordering = Ordering.SeqCst): CPointer<T>? = pointer(cell.load(order))
 
     /**
      * Stores a value into the pointer.
@@ -53,17 +50,6 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val otherPtr = 10
-     * somePtr.store(otherPtr, Ordering.Relaxed)
-     * ```
      */
     public fun store(pointer: CPointer<T>?, order: Ordering = Ordering.SeqCst) {
         cell.store(pointer?.address?.toULong() ?: 0uL, order)
@@ -80,21 +66,8 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on pointers.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val otherPtr = 10
-     * val value = somePtr.swap(otherPtr, Ordering.Relaxed)
-     * ```
      */
-    public fun swap(newPointer: CPointer<T>?, order: Ordering = Ordering.SeqCst): CPointer<T>? {
-        return pointer(cell.swap(newPointer?.address?.toULong() ?: 0uL, order))
-    }
+    public fun swap(newPointer: CPointer<T>?, order: Ordering = Ordering.SeqCst): CPointer<T>? = pointer(cell.swap(newPointer?.address?.toULong() ?: 0uL, order))
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -102,19 +75,8 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     *
-     * var data = 5
-     * val atomicPtr = AtomicPtr.new(data)
-     * check(atomicPtr.intoInner() == 5)
-     * ```
      */
-    public fun intoInner(): CPointer<T>? {
-        return pointer(cell.intoInner())
-    }
+    public fun intoInner(): CPointer<T>? = pointer(cell.intoInner())
 
     /**
      * Stores a value into the pointer if the current value is the same as the `current` value.
@@ -132,18 +94,6 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      *
      * **Note:** This method is only available on platforms that support atomic
      * operations on pointers.
-     *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val otherPtr = 10
-     * val value = somePtr.compareExchange(ptr, otherPtr, Ordering.SeqCst, Ordering.Relaxed)
-     * ```
      *
      * # Considerations
      *
@@ -183,28 +133,6 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on pointers.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val somePtr = AtomicPtr.new(5)
-     * val new = 10
-     * var old = somePtr.load(Ordering.Relaxed)
-     * while (true) {
-     *     run {
-     *         val matchVal = somePtr.compareExchangeWeak(old, new, Ordering.SeqCst, Ordering.Relaxed)
-     *         if (matchVal.isSuccess) {
-     *             break
-     *         } else {
-     *             val x = matchVal.exceptionOrNull()!!
-     *             old = x
-     *         }
-     *     }
-     * }
-     * ```
-     *
      * # Considerations
      *
      * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
@@ -219,9 +147,7 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchangeWeak(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): AtomicResult<CPointer<T>?> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: CPointer<T>?, new: CPointer<T>?, success: Ordering, failure: Ordering): AtomicResult<CPointer<T>?> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the pointer if the current value is the same as the `current` value.
@@ -261,21 +187,8 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val otherPtr = 10
-     * val value = somePtr.compareAndSwap(ptr, otherPtr, Ordering.Relaxed)
-     * ```
      */
-    public fun compareAndSwap(current: CPointer<T>?, new: CPointer<T>?, order: Ordering): CPointer<T>? {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: CPointer<T>?, new: CPointer<T>?, order: Ordering): CPointer<T>? = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -315,26 +228,6 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr: COpaquePointer? = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val new: COpaquePointer? = 10
-     * check(somePtr.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, { null }) == Result.failure(ptr))
-     * val result = somePtr.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, { x ->
-     *     if (x == ptr) {
-     *         new
-     *     } else {
-     *         null
-     *     }
-     * })
-     * check(result == Result.success(ptr))
-     * check(somePtr.load(Ordering.SeqCst) == new)
-     * ```
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> AtomicPointerValue<T>?): AtomicResult<CPointer<T>?> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -350,9 +243,7 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
     /**
      * An alias for [AtomicPtr.tryUpdate].
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> AtomicPointerValue<T>?): AtomicResult<CPointer<T>?> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> AtomicPointerValue<T>?): AtomicResult<CPointer<T>?> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -388,23 +279,8 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicPtr
-     * import std.sync.atomic.Ordering
-     *
-     * val ptr: COpaquePointer? = 5
-     * val somePtr = AtomicPtr.new(ptr)
-     * val new: COpaquePointer? = 10
-     * val result = somePtr.update(Ordering.SeqCst, Ordering.SeqCst, { new })
-     * check(result == ptr)
-     * check(somePtr.load(Ordering.SeqCst) == new)
-     * ```
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? {
-        return tryUpdate(setOrder, fetchOrder) { AtomicPointerValue(f(it)) }.value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (CPointer<T>?) -> CPointer<T>?): CPointer<T>? = tryUpdate(setOrder, fetchOrder) { AtomicPointerValue(f(it)) }.value
 
     /**
      * Offsets the pointer's address by adding `val` *bytes*, returning the
@@ -421,23 +297,10 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * **Note**: This method is only available on platforms that support atomic
      * operations on [AtomicPtr].
      *
-     * [wrappingByteAdd]: pointer::wrappingByteAdd
+     * [wrappingByteAdd]: pointer.wrappingByteAdd
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import core.sync.atomic.AtomicPtr
-     * import core.sync.atomic.Ordering
-     *
-     * val atom = AtomicPtr.new(null)
-     * check(atom.fetchByteAdd(1, Ordering.Relaxed).addr() == 0)
-     * // Note: in units of bytes, not `sizeOf<Long>()`.
-     * check(atom.load(Ordering.Relaxed).addr() == 1)
-     * ```
      */
-    public fun fetchByteAdd(value: ULong, order: Ordering): CPointer<T>? {
-        return pointer(cell.fetchAdd(value, order))
-    }
+    public fun fetchByteAdd(value: ULong, order: Ordering): CPointer<T>? = pointer(cell.fetchAdd(value, order))
 
     /**
      * Offsets the pointer's address by subtracting `val` *bytes*, returning the
@@ -454,23 +317,10 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * **Note**: This method is only available on platforms that support atomic
      * operations on [AtomicPtr].
      *
-     * [wrappingByteSub]: pointer::wrappingByteSub
+     * [wrappingByteSub]: pointer.wrappingByteSub
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import core.sync.atomic.AtomicPtr
-     * import core.sync.atomic.Ordering
-     *
-     * var arr = listOf(0L, 1)
-     * val atom = AtomicPtr.new(arr[1])
-     * check(atom.fetchByteSub(8, Ordering.Relaxed).addr() == (arr[1]).addr())
-     * check(atom.load(Ordering.Relaxed).addr() == (arr[0]).addr())
-     * ```
      */
-    public fun fetchByteSub(value: ULong, order: Ordering): CPointer<T>? {
-        return pointer(cell.fetchSub(value, order))
-    }
+    public fun fetchByteSub(value: ULong, order: Ordering): CPointer<T>? = pointer(cell.fetchSub(value, order))
 
     /**
      * Performs a bitwise "or" operation on the address of the current pointer,
@@ -494,30 +344,13 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * operations on [AtomicPtr].
      *
      * This API and its claimed semantics are part of the Strict Provenance
-     * experiment, see the [module documentation for `ptr`][crate::ptr] for
+     * experiment, see the [module documentation for `ptr`][CPointer] for
      * details.
      *
-     * [mapAddr]: pointer::mapAddr
+     * [mapAddr]: pointer.mapAddr
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import core.sync.atomic.AtomicPtr
-     * import core.sync.atomic.Ordering
-     *
-     * val pointer = ((3L as Any?) as Long?)
-     * val atom = AtomicPtr.new(pointer)
-     * // Tag the bottom bit of the pointer.
-     * check(atom.fetchOr(1, Ordering.Relaxed).addr() and 1 == 0)
-     * // Extract and untag.
-     * val tagged = atom.load(Ordering.Relaxed)
-     * check(tagged.addr() and 1 == 1)
-     * check(tagged.mapAddr({ p -> p and 1.inv() }) == pointer)
-     * ```
      */
-    public fun fetchOr(value: ULong, order: Ordering): CPointer<T>? {
-        return pointer(cell.fetchOr(value, order))
-    }
+    public fun fetchOr(value: ULong, order: Ordering): CPointer<T>? = pointer(cell.fetchOr(value, order))
 
     /**
      * Performs a bitwise "and" operation on the address of the current
@@ -541,29 +374,13 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * operations on [AtomicPtr].
      *
      * This API and its claimed semantics are part of the Strict Provenance
-     * experiment, see the [module documentation for `ptr`][crate::ptr] for
+     * experiment, see the [module documentation for `ptr`][CPointer] for
      * details.
      *
-     * [mapAddr]: pointer::mapAddr
+     * [mapAddr]: pointer.mapAddr
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import core.sync.atomic.AtomicPtr
-     * import core.sync.atomic.Ordering
-     *
-     * val pointer = ((3L as Any?) as Long?)
-     * // A tagged pointer
-     * val atom = AtomicPtr.new(pointer.mapAddr({ a -> a or 1 }))
-     * check(atom.fetchOr(1, Ordering.Relaxed).addr() and 1 == 1)
-     * // Untag, and extract the previously tagged pointer.
-     * val untagged = atom.fetchAnd(1.inv(), Ordering.Relaxed).mapAddr({ a -> a and 1.inv() })
-     * check(untagged == pointer)
-     * ```
      */
-    public fun fetchAnd(value: ULong, order: Ordering): CPointer<T>? {
-        return pointer(cell.fetchAnd(value, order))
-    }
+    public fun fetchAnd(value: ULong, order: Ordering): CPointer<T>? = pointer(cell.fetchAnd(value, order))
 
     /**
      * Performs a bitwise "xor" operation on the address of the current
@@ -587,29 +404,22 @@ public class AtomicPtr<T>(pointer: CPointer<T>?) {
      * operations on [AtomicPtr].
      *
      * This API and its claimed semantics are part of the Strict Provenance
-     * experiment, see the [module documentation for `ptr`][crate::ptr] for
+     * experiment, see the [module documentation for `ptr`][CPointer] for
      * details.
      *
-     * [mapAddr]: pointer::mapAddr
+     * [mapAddr]: pointer.mapAddr
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import core.sync.atomic.AtomicPtr
-     * import core.sync.atomic.Ordering
-     *
-     * val pointer = ((3L as Any?) as Long?)
-     * val atom = AtomicPtr.new(pointer)
-     * // Toggle a tag bit on the pointer.
-     * atom.fetchXor(1, Ordering.Relaxed)
-     * check(atom.load(Ordering.Relaxed).addr() and 1 == 1)
-     * ```
      */
-    public fun fetchXor(value: ULong, order: Ordering): CPointer<T>? {
-        return pointer(cell.fetchXor(value, order))
-    }
+    public fun fetchXor(value: ULong, order: Ordering): CPointer<T>? = pointer(cell.fetchXor(value, order))
 
     public companion object {
+        public fun <T> fromPtrRaw(pointer: CPointer<CPointer<T>?>): AtomicPtr<T> = fromPtr(pointer)
+
+        public fun <T> fromPtr(pointer: CPointer<CPointer<T>?>): AtomicPtr<T> = AtomicPtr(AtomicUsize(atomicWordView(AtomicWordKind.PTR, pointer.address)))
+        public fun <T> fromMut(value: AtomicMutableValue<CPointer<T>?>): AtomicPtr<T> = AtomicPtr(AtomicUsize(value.cell.borrow()))
+        public fun <T> getMutSlice(values: List<AtomicPtr<T>>): List<AtomicMutableValue<CPointer<T>?>> = values.map { it.getMut() }
+        public fun <T> fromMutSlice(values: List<AtomicMutableValue<CPointer<T>?>>): List<AtomicPtr<T>> = values.map { fromMut(it) }
+
         public fun <T> new(pointer: CPointer<T>?): AtomicPtr<T> = AtomicPtr(pointer)
         public fun <T> nullVal(): AtomicPtr<T> = AtomicPtr(null)
     }

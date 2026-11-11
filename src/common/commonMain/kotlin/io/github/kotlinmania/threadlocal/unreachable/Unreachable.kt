@@ -5,7 +5,6 @@
 // http://opensource.org/licenses/MIT>, at your option. This file may not be
 // copied, modified, or distributed except according to those terms.
 
-
 // port-lint: source src/unreachable.rs
 package io.github.kotlinmania.threadlocal.unreachable
 
@@ -39,15 +38,14 @@ public interface UncheckedResultExt<T, E> {
     public fun uncheckedUnwrapErr(): E
 }
 
-public fun <T> T?.uncheckedUnwrap(): T {
-    return when (this) {
+public fun <T> T?.uncheckedUnwrap(): T =
+    when (this) {
         null -> unreachableUnchecked()
         else -> {
             val x = this
             x
         }
     }
-}
 
 public fun <T> T?.uncheckedUnwrapNone() {
     if (this != null) {
@@ -55,20 +53,20 @@ public fun <T> T?.uncheckedUnwrapNone() {
     }
 }
 
-public fun <T, E> Result<T>.uncheckedUnwrapOk(): T {
-    return if (this.isSuccess) {
+public fun <T> Result<T>.uncheckedUnwrapOk(): T =
+    if (this.isSuccess) {
         val x = this.getOrThrow()
         x
     } else {
         unreachableUnchecked()
     }
-}
 
-public fun <T, E> Result<T>.uncheckedUnwrapErr(): E {
-    return if (this.isSuccess) {
+public fun <T> Result<T>.uncheckedUnwrapErr(): Throwable =
+    if (this.isSuccess) {
         unreachableUnchecked()
     } else {
         val e = this.exceptionOrNull()!!
         e
     }
-}
+
+private fun unreachableUnchecked(): Nothing = error("Unreachable state")

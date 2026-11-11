@@ -9,25 +9,8 @@ import kotlin.test.assertTrue
 class IteratorContractTest {
     private fun localWithGaps(): ThreadLocal<Int> {
         val local = ThreadLocal<Int>()
-        local.buckets[1].ref.value =
-            Array(2) { index ->
-                Entry<Int>().also { entry ->
-                    if (index == 1) {
-                        entry.value.value = 11
-                        entry.present.value = true
-                    }
-                }
-            }
-        local.buckets[3].ref.value =
-            Array(8) { index ->
-                Entry<Int>().also { entry ->
-                    if (index == 2) {
-                        entry.value.value = 23
-                        entry.present.value = true
-                    }
-                }
-            }
-        local.values.value = 2
+        local.insert(Thread.new(2), 11)
+        local.insert(Thread.new(9), 23)
         return local
     }
 
@@ -35,13 +18,13 @@ class IteratorContractTest {
     fun repeatedPeeksPreserveValuesAndSizeHint() {
         val iterator = Iter(localWithGaps())
         repeat(3) { assertTrue(iterator.hasNext()) }
-        assertEquals(2, iterator.sizeHint().first)
+        assertEquals(2uL, iterator.sizeHint().first)
         assertEquals(11, iterator.next())
         repeat(3) { assertTrue(iterator.hasNext()) }
-        assertEquals(1, iterator.sizeHint().first)
+        assertEquals(1uL, iterator.sizeHint().first)
         assertEquals(23, iterator.next())
         repeat(3) { assertFalse(iterator.hasNext()) }
-        assertEquals(0, iterator.sizeHint().first)
+        assertEquals(0uL, iterator.sizeHint().first)
         assertFailsWith<NoSuchElementException> { iterator.next() }
     }
 
@@ -69,34 +52,34 @@ class IteratorContractTest {
             val remaining = if (value == 11) 2 else 1
             repeat(3) {
                 assertTrue(iterator.hasNext())
-                assertEquals(Pair(remaining, remaining), iterator.sizeHint())
+                assertEquals(Pair(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
             }
             assertEquals(value, iterator.next())
-            assertEquals(Pair(remaining - 1, remaining - 1), iterator.sizeHint())
+            assertEquals(Pair((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
         }
         assertFalse(iterator.hasNext())
         assertFailsWith<NoSuchElementException> { iterator.next() }
-        assertEquals(Pair(0, 0), iterator.sizeHint())
+        assertEquals(Pair(0uL, 0uL), iterator.sizeHint())
     }
 
     @Test
     fun consumingIteratorWithGapsCountsPendingValues() {
         val local = localWithGaps()
         val iterator = IntoIter(local)
-        assertEquals(0, local.values.value)
+        assertEquals(0uL, local.values.load())
         local.insert(Thread.new(1234), 99)
         for (value in listOf(11, 23)) {
             val remaining = if (value == 11) 2 else 1
             repeat(3) {
                 assertTrue(iterator.hasNext())
-                assertEquals(Pair(remaining, remaining), iterator.sizeHint())
+                assertEquals(Pair(remaining.toULong(), remaining.toULong()), iterator.sizeHint())
             }
             assertEquals(value, iterator.next())
-            assertEquals(Pair(remaining - 1, remaining - 1), iterator.sizeHint())
+            assertEquals(Pair((remaining - 1).toULong(), (remaining - 1).toULong()), iterator.sizeHint())
         }
         assertFalse(iterator.hasNext())
         assertFailsWith<NoSuchElementException> { iterator.next() }
-        assertEquals(Pair(0, 0), iterator.sizeHint())
+        assertEquals(Pair(0uL, 0uL), iterator.sizeHint())
         assertEquals(listOf(99), local.intoIter().asSequence().toList())
     }
 }

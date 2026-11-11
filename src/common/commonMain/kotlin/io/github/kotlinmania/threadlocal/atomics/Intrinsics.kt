@@ -1,119 +1,98 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
-// slice: source lines 3970-4339
 import io.github.kotlinmania.threadlocal.compat.CPointer
-import io.github.kotlinmania.threadlocal.compat.Copy
-import io.github.kotlinmania.threadlocal.atomics.Ordering
 
-fun <T : Copy> atomicStore(dst: CPointer<T>, value: T, order: Ordering) {
-    // Platform-specific implementation needed (JVM: VarHandle/Unsafe, Native: C atomics)
-    throw UnsupportedOperationException("atomicStore: platform implementation required")
-}
+private fun <T> CPointer<T>.atomicLayout(): AtomicLayout<T> = checkNotNull(layout) { "A typed atomic layout is required for raw-memory access" }
 
-fun <T : Copy> atomicLoad(dst: CPointer<T>, order: Ordering): T {
-    throw UnsupportedOperationException("atomicLoad: platform implementation required")
-}
-
-fun <T : Copy> atomicSwap(dst: CPointer<T>, value: T, order: Ordering): T {
-    throw UnsupportedOperationException("atomicSwap: platform implementation required")
-}
-
-/**
- * Returns the previous value (like __syncFetchAndAdd).
- */
-fun <T : Copy, U : Copy> atomicAdd(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicAdd: platform implementation required")
-}
-
-/**
- * Returns the previous value (like __syncFetchAndSub).
- */
-fun <T : Copy, U : Copy> atomicSub(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicSub: platform implementation required")
-}
-
-/**
- * Publicly exposed for stdarch; nobody else should import this.
- */
-fun <T : Copy> atomicCompareExchange(
-    dst: CPointer<T>,
-    old: T,
-    new: T,
-    success: Ordering,
-    failure: Ordering,
-): AtomicResult<T> {
-    if (failure == Ordering.AcqRel) {
-        throw IllegalStateException("there is no such thing as an acquire-release failure ordering")
+public fun <T> atomicStore(dst: CPointer<T>, value: T, order: Ordering) {
+    checkAtomicStoreOrdering(order)
+    val wide = dst.wideLayout
+    if (wide != null) {
+        atomicWideView(wide.signed, dst.address).store(wide.encode(value))
+        return
     }
-    if (failure == Ordering.Release) {
-        throw IllegalStateException("there is no such thing as a release failure ordering")
+    val layout = dst.atomicLayout()
+    atomicWordView(layout.kind, dst.address).store(layout.encode(value))
+}
+
+public fun <T> atomicLoad(dst: CPointer<T>, order: Ordering): T {
+    checkAtomicLoadOrdering(order)
+    val wide = dst.wideLayout
+    if (wide != null) return wide.decode(atomicWideView(wide.signed, dst.address).load())
+    val layout = dst.atomicLayout()
+    return layout.decode(atomicWordView(layout.kind, dst.address).load())
+}
+
+public fun <T> atomicCompareExchange(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): AtomicResult<T> {
+    checkAtomicFailureOrdering(failure)
+    strongestFailureOrdering(success)
+    val wide = dst.wideLayout
+    if (wide != null) {
+        val result = atomicWideView(wide.signed, dst.address).compare(wide.encode(old), wide.encode(new))
+        return AtomicResult(wide.decode(result.value), result.success)
     }
-    throw UnsupportedOperationException("atomicCompareExchange: platform implementation required")
+    val layout = dst.atomicLayout()
+    val expected = layout.encode(old)
+    val previous = atomicWordView(layout.kind, dst.address).compareAndExchange(expected, layout.encode(new))
+    val value = layout.decode(previous)
+    return AtomicResult(value, layout.encode(value) == expected)
 }
 
-fun <T : Copy> atomicCompareExchangeWeak(
-    dst: CPointer<T>,
-    old: T,
-    new: T,
-    success: Ordering,
-    failure: Ordering,
-): AtomicResult<T> = atomicCompareExchange(dst, old, new, success, failure)
+public fun <T> atomicCompareExchangeWeak(dst: CPointer<T>, old: T, new: T, success: Ordering, failure: Ordering): AtomicResult<T> =
+    atomicCompareExchange(dst, old, new, success, failure)
 
-fun <T : Copy, U : Copy> atomicAnd(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicAnd: platform implementation required")
+private inline fun <T> atomicUpdate(dst: CPointer<T>, order: Ordering, transform: (Long) -> Long): T {
+    strongestFailureOrdering(order)
+    val layout = dst.atomicLayout()
+    val storage = atomicWordView(layout.kind, dst.address)
+    var previous = layout.encode(layout.decode(storage.load()))
+    while (true) {
+        val desired = layout.encode(layout.decode(transform(previous)))
+        val observed = layout.encode(layout.decode(storage.compareAndExchange(previous, desired)))
+        if (observed == previous) return layout.decode(previous)
+        previous = observed
+    }
 }
 
-fun <T : Copy, U : Copy> atomicNand(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicNand: platform implementation required")
+public fun <T> atomicSwap(dst: CPointer<T>, value: T, order: Ordering): T {
+    val wide = dst.wideLayout
+    if (wide != null) {
+        strongestFailureOrdering(order)
+        val storage = atomicWideView(wide.signed, dst.address)
+        var previous = storage.load()
+        while (true) {
+            val result = storage.compare(previous, wide.encode(value))
+            if (result.success) return wide.decode(previous)
+            previous = result.value
+        }
+    }
+    return atomicUpdate(dst, order) { dst.atomicLayout().encode(value) }
 }
 
-fun <T : Copy, U : Copy> atomicOr(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicOr: platform implementation required")
+private inline fun <T> atomicFetch(dst: CPointer<T>, value: T, order: Ordering, operation: Int, signed: Boolean? = null, transform: (Long, Long) -> Long): T {
+    strongestFailureOrdering(order)
+    val wide = dst.wideLayout
+    if (wide != null) return wide.decode(atomicWideView(signed ?: wide.signed, dst.address).fetch(operation, wide.encode(value)))
+    val operand = dst.atomicLayout().encode(value)
+    return atomicUpdate(dst, order) { transform(it, operand) }
 }
-
-fun <T : Copy, U : Copy> atomicXor(dst: CPointer<T>, value: U, order: Ordering): T {
-    throw UnsupportedOperationException("atomicXor: platform implementation required")
-}
-
-/**
- * Updates `*dst` to the max value of `val` and the old value (signed comparison)
- */
-fun <T : Copy> atomicMax(dst: CPointer<T>, value: T, order: Ordering): T {
-    throw UnsupportedOperationException("atomicMax: platform implementation required")
-}
-
-/**
- * Updates `*dst` to the min value of `val` and the old value (signed comparison)
- */
-fun <T : Copy> atomicMin(dst: CPointer<T>, value: T, order: Ordering): T {
-    throw UnsupportedOperationException("atomicMin: platform implementation required")
-}
-
-/**
- * Updates `*dst` to the max value of `val` and the old value (unsigned comparison)
- */
-fun <T : Copy> atomicUmax(dst: CPointer<T>, value: T, order: Ordering): T {
-    throw UnsupportedOperationException("atomicUmax: platform implementation required")
-}
-
-/**
- * Updates `*dst` to the min value of `val` and the old value (unsigned comparison)
- */
-fun <T : Copy> atomicUmin(dst: CPointer<T>, value: T, order: Ordering): T {
-    throw UnsupportedOperationException("atomicUmin: platform implementation required")
-}
-
-/**
- * An atomic fence.
- *
- * Fences create synchronization between themselves and atomic operations or fences in other
- * threads. It can be helpful to think of a fence as preventing the compiler and CPU from
- * reordering certain types of memory operations around it, but that is a simplified model which
- * fails to capture some of the nuances.
- *
- * There are 3 different ways to import an atomic fence:
- */
-fun atomicFence(order: Ordering = Ordering.SeqCst) {
+public fun <T> atomicAdd(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 0) { old, operand -> old + operand }
+public fun <T> atomicSub(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 1) { old, operand -> old - operand }
+public fun <T> atomicAnd(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 2) { old, operand -> old and operand }
+public fun <T> atomicOr(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 3) { old, operand -> old or operand }
+public fun <T> atomicXor(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 4) { old, operand -> old xor operand }
+public fun <T> atomicNand(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 5) { old, operand -> (old and operand).inv() }
+public fun <T> atomicMax(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 6, true) { old, operand -> maxOf(old, operand) }
+public fun <T> atomicMin(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 7, true) { old, operand -> minOf(old, operand) }
+public fun <T> atomicUmax(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 6, false) { old, operand -> maxOf(old.toULong(), operand.toULong()).toLong() }
+public fun <T> atomicUmin(dst: CPointer<T>, value: T, order: Ordering): T = atomicFetch(dst, value, order, 7, false) { old, operand -> minOf(old.toULong(), operand.toULong()).toLong() }
+public fun <T> atomicAdd(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { it + value.toLong() }
+public fun <T> atomicSub(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { it - value.toLong() }
+public fun <T> atomicAnd(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { it and value.toLong() }
+public fun <T> atomicOr(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { it or value.toLong() }
+public fun <T> atomicXor(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { it xor value.toLong() }
+public fun <T> atomicNand(dst: CPointer<CPointer<T>?>, value: ULong, order: Ordering): CPointer<T>? = atomicUpdate(dst, order) { (it and value.toLong()).inv() }
+public fun atomicFence(order: Ordering = Ordering.SeqCst) {
     fence(order)
 }

@@ -1,11 +1,3 @@
-// Copyright 2017 Amanieu d'Antras
-//
-// Licensed under the Apache License, Version 2.0, <LICENSE-APACHE or
-// http://apache.org/licenses/LICENSE-2.0> or the MIT license <LICENSE-MIT or
-// http://opensource.org/licenses/MIT>, at your option. This file may not be
-// copied, modified, or distributed except according to those terms.
-
-
 package io.github.kotlinmania.threadlocal
 
 import io.github.kotlinmania.threadlocal.atomics.Ordering
@@ -13,26 +5,45 @@ import io.github.kotlinmania.threadlocal.atomics.Ordering
 /**
  * An iterator that moves out of a `ThreadLocal`.
  */
-public open class IntoIter<T> internal constructor(
-    internal var threadLocal: ThreadLocal<T>,
-    internal var raw: RawIter,
-) : Iterable<T> {
-    override fun iterator(): kotlin.collections.Iterator<T> = object : AbstractIterator<T>() {
-        override fun computeNext() {
-            when (val v = this@IntoIter.next()) {
-                null -> done()
-                else -> setNext(v)
-            }
-        }
+public class IntoIter<T> internal constructor(
+    source: ThreadLocal<T>,
+    internal val raw: RawIter = RawIter.new(),
+) : Iterator<T> {
+    internal val threadLocal = ThreadLocal(source.buckets, source.values)
+
+    init {
+        source.buckets = List(BUCKETS) { kotlin.concurrent.atomics.AtomicReference(null) }
+        source.values =
+            io.github.kotlinmania.threadlocal.atomics.AtomicUsize
+                .new(0uL)
     }
 
-    public open fun next(): T? =
-        this.raw.nextMut(this.threadLocal)?.let { entry ->
-            // Exclusive ownership permits a stronger atomic access in place
-            // of Rust's unique mutable view, without creating a copied alias.
-            entry.present.store(false, Ordering.Relaxed)
-            entry.value.exchange(null)
-        }
+    private var pending: Entry<T>? = null
+    private var exhausted = false
 
-    public open fun sizeHint(): Pair<ULong, ULong?> = this.raw.sizeHintFrozen(this.threadLocal)
+    public operator fun iterator(): Iterator<T> = this
+
+    override fun hasNext(): Boolean {
+        if (pending != null) return true
+        if (exhausted) return false
+        pending = raw.nextMut(threadLocal)
+        if (pending == null) exhausted = true
+        return !exhausted
+    }
+
+    override fun next(): T {
+        if (!hasNext()) throw NoSuchElementException()
+        val entry = checkNotNull(pending)
+        pending = null
+        entry.present.store(false, Ordering.Relaxed)
+        return entry.take()
+    }
+
+    public fun sizeHint(): Pair<ULong, ULong?> {
+        val hint = raw.sizeHintFrozen(threadLocal)
+        val buffered = if (pending == null) 0uL else 1uL
+        return Pair(hint.first + buffered, hint.second?.plus(buffered))
+    }
+
+    public fun len(): ULong = sizeHint().first
 }

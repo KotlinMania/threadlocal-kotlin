@@ -1,26 +1,24 @@
 package io.github.kotlinmania.threadlocal.internal
 
-import io.github.kotlinmania.threadlocal.Thread
+import io.github.kotlinmania.threadlocal.Thread as ThreadRecord
 
-/**
- * On JVM-bytecode targets (`jvm`, `android`), per-OS-thread storage is
- * supplied by the JDK `java.lang.ThreadLocal` primitive — Kotlin's
- * unqualified `ThreadLocal` resolves through default imports. Each
- * [CommonThreadLocal] wraps a single platform thread-local; reads and
- * writes only ever touch the calling thread's slot.
- *
- * This file lives in the shared `jvmAndAndroidMain` source set so the
- * implementation is not duplicated between the two JVM-bytecode
- * artifacts.
- */
+// JVM/Android actual for CommonThreadLocal.
+// ThreadLocal is a Kotlin default import on JVM-bytecode targets
+// (resolves to the platform's ThreadLocal primitive without an
+// explicit java.lang import). Each CommonThreadLocal wraps a single
+// platform thread-local; reads and writes only ever touch the
+// calling thread's slot.
 internal actual class CommonThreadLocal actual constructor(
     name: Symbol,
 ) {
-    private val backing: ThreadLocal<Thread> = ThreadLocal()
+    private val backing =
+        object : ThreadLocal<ThreadRecord?>() {
+            override fun initialValue(): ThreadRecord? = null
+        }
 
-    actual fun get(): Thread? = backing.get()
+    actual fun get(): ThreadRecord? = backing.get()
 
-    actual fun set(value: Thread?) {
+    actual fun set(value: ThreadRecord?) {
         if (value == null) {
             backing.remove()
         } else {

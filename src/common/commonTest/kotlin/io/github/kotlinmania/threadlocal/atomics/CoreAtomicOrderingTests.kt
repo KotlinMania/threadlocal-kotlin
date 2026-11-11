@@ -10,59 +10,31 @@ import kotlin.test.assertTrue
 // represented by private per-test declarations, not copied managed values.
 private val atomicCompareExchangeCell: AtomicIsize = AtomicIsize.new((0).toLong())
 
-
-
 private val atomicCompareExchangeIllegalAcqRelCell: AtomicIsize = AtomicIsize.new((0).toLong())
-
-
 
 private val atomicCompareExchangeIllegalReleaseCell: AtomicIsize = AtomicIsize.new((0).toLong())
 
-
-
 private val atomicCompareExchangeWeakIllegalAcqRelCell: AtomicIsize = AtomicIsize.new((0).toLong())
-
-
 
 private val atomicCompareExchangeWeakIllegalReleaseCell: AtomicIsize = AtomicIsize.new((0).toLong())
 
-
-
 private val atomicSwapCell: AtomicBool = AtomicBool.new(false)
-
-
 
 private val atomicAddCell: AtomicU8 = AtomicU8.new((0).toUByte())
 
-
-
 private val atomicSubCell: AtomicU8 = AtomicU8.new((5).toUByte())
-
-
 
 private val atomicAndOrCell: AtomicBool = AtomicBool.new(false)
 
-
-
 private val atomicNandCell: AtomicU8 = AtomicU8.new((0x13).toUByte())
-
-
 
 private val atomicXorCell: AtomicBool = AtomicBool.new(false)
 
-
-
 private val atomicMaxCell: AtomicI8 = AtomicI8.new((0).toByte())
-
-
 
 private val atomicUmaxCell: AtomicU8 = AtomicU8.new((0).toUByte())
 
-
-
 private val atomicMinCell: AtomicI8 = AtomicI8.new((5).toByte())
-
-
 
 private val atomicUminCell: AtomicU8 = AtomicU8.new((5).toUByte())
 
@@ -103,37 +75,41 @@ public class CoreAtomicOrderingTests {
 
     @Test
     public fun atomicCompareExchangeIllegalAcqRel() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val failure = AcqRel
-            atomicCompareExchangeIllegalAcqRelCell.compareExchange((0).toLong(), (1).toLong(), Relaxed, failure).ok()
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val failure = AcqRel
+                atomicCompareExchangeIllegalAcqRelCell.compareExchange((0).toLong(), (1).toLong(), Relaxed, failure).ok()
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release failure ordering"))
     }
 
     @Test
     public fun atomicCompareExchangeIllegalRelease() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val failure = Release
-            atomicCompareExchangeIllegalReleaseCell.compareExchange((0).toLong(), (1).toLong(), Relaxed, failure).ok()
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val failure = Release
+                atomicCompareExchangeIllegalReleaseCell.compareExchange((0).toLong(), (1).toLong(), Relaxed, failure).ok()
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as a release failure ordering"))
     }
 
     @Test
     public fun atomicCompareExchangeWeakIllegalAcqRel() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val failure = AcqRel
-            atomicCompareExchangeWeakIllegalAcqRelCell.compareExchangeWeak((0).toLong(), (1).toLong(), Relaxed, failure).ok()
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val failure = AcqRel
+                atomicCompareExchangeWeakIllegalAcqRelCell.compareExchangeWeak((0).toLong(), (1).toLong(), Relaxed, failure).ok()
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release failure ordering"))
     }
 
     @Test
     public fun atomicCompareExchangeWeakIllegalRelease() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val failure = Release
-            atomicCompareExchangeWeakIllegalReleaseCell.compareExchangeWeak((0).toLong(), (1).toLong(), Relaxed, failure).ok()
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val failure = Release
+                atomicCompareExchangeWeakIllegalReleaseCell.compareExchangeWeak((0).toLong(), (1).toLong(), Relaxed, failure).ok()
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as a release failure ordering"))
     }
 

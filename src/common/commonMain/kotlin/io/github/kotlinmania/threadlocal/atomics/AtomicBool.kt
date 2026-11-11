@@ -1,14 +1,23 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
-import kotlin.concurrent.atomics.AtomicInt as KotlinAtomicInt
+import io.github.kotlinmania.threadlocal.compat.CPointer
 
-// Repaired rust-kotlin output. Operations use real SeqCst Kotlin atomics,
-// strengthening weaker Rust orderings while retaining ordering validation.
-// Raw-pointer and unique-borrow views require an FFI-backed representation;
-// their complete source is generated in org.rustlang.core.sync.atomic.
-public class AtomicBool(value: Boolean) {
-    private val cell = KotlinAtomicInt(if (value) 1 else 0)
+public class AtomicBool internal constructor(
+    internal val cell: AtomicWordStorage,
+) : AutoCloseable {
+    public constructor(value: Boolean) : this(atomicWordStorage(AtomicWordKind.BOOL, if (value) 1L else 0L))
+    public fun loadVolatile(order: Ordering): Boolean = load(order)
+    public fun storeVolatile(value: Boolean, order: Ordering) {
+        store(value, order)
+    }
+    override fun toString(): String = load().toString()
+
+    public override fun close() {
+        cell.close()
+    }
+    public fun asPtr(): CPointer<Boolean> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.bool)
+    public fun getMut(): AtomicMutableValue<Boolean> = AtomicMutableValue({ load() }, { store(it) }, cell)
 
     /**
      * Loads a value from the bool.
@@ -20,19 +29,10 @@ public class AtomicBool(value: Boolean) {
      *
      * Panics if `order` is [Release] or [AcqRel].
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val someBool = AtomicBool.new(true)
-     * check(someBool.load(Ordering.Relaxed) == true)
-     * ```
      */
     public fun load(order: Ordering = Ordering.SeqCst): Boolean {
         checkAtomicLoadOrdering(order)
-        return cell.load() != 0
+        return cell.load() != 0L
     }
 
     /**
@@ -45,20 +45,10 @@ public class AtomicBool(value: Boolean) {
      *
      * Panics if `order` is [Acquire] or [AcqRel].
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val someBool = AtomicBool.new(true)
-     * someBool.store(false, Ordering.Relaxed)
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * ```
      */
     public fun store(value: Boolean, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store(if (value) 1 else 0)
+        cell.store(if (value) 1L else 0L)
     }
 
     /**
@@ -72,20 +62,8 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val someBool = AtomicBool.new(true)
-     * check(someBool.swap(false, Ordering.Relaxed) == true)
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * ```
      */
-    public fun swap(value: Boolean, order: Ordering = Ordering.SeqCst): Boolean {
-        return update(order, Ordering.Relaxed) { value }
-    }
+    public fun swap(value: Boolean, order: Ordering = Ordering.SeqCst): Boolean = update(order, Ordering.Relaxed) { value }
 
     /**
      * Consumes the atomic and returns the contained value.
@@ -93,17 +71,11 @@ public class AtomicBool(value: Boolean) {
      * This is safe because passing `self` by value guarantees that no other threads are
      * concurrently accessing the atomic data.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     *
-     * val someBool = AtomicBool.new(true)
-     * check(someBool.intoInner() == true)
-     * ```
      */
     public fun intoInner(): Boolean {
-        return cell.load() != 0
+        val value = cell.load() != 0L
+        close()
+        return value
     }
 
     /**
@@ -123,19 +95,6 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val someBool = AtomicBool.new(true)
-     * check(someBool.compareExchange(true, false, Ordering.Acquire, Ordering.Relaxed) == Result.success(true))
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * check(someBool.compareExchange(true, true, Ordering.SeqCst, Ordering.Acquire) == Result.failure(false))
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * ```
-     *
      * # Considerations
      *
      * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
@@ -152,7 +111,7 @@ public class AtomicBool(value: Boolean) {
     public fun compareExchange(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): AtomicResult<Boolean> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange(if (current) 1 else 0, if (new) 1 else 0) != 0
+        val previous = cell.compareAndExchange(if (current) 1L else 0L, if (new) 1L else 0L) != 0L
         return AtomicResult(previous, previous == current)
     }
 
@@ -175,28 +134,6 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val value = AtomicBool.new(false)
-     * val new = true
-     * var old = value.load(Ordering.Relaxed)
-     * while (true) {
-     *     run {
-     *         val matchVal = value.compareExchangeWeak(old, new, Ordering.SeqCst, Ordering.Relaxed)
-     *         if (matchVal.isSuccess) {
-     *             break
-     *         } else {
-     *             val x = matchVal.exceptionOrNull()!!
-     *             old = x
-     *         }
-     *     }
-     * }
-     * ```
-     *
      * # Considerations
      *
      * `compareExchange` is a [compare-and-swap operation] and thus exhibits the usual downsides
@@ -210,9 +147,7 @@ public class AtomicBool(value: Boolean) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      */
-    public fun compareExchangeWeak(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): AtomicResult<Boolean> {
-        return compareExchange(current, new, success, failure)
-    }
+    public fun compareExchangeWeak(current: Boolean, new: Boolean, success: Ordering, failure: Ordering): AtomicResult<Boolean> = compareExchange(current, new, success, failure)
 
     /**
      * Stores a value into the [bool] if the current value is the same as the `current` value.
@@ -252,22 +187,8 @@ public class AtomicBool(value: Boolean) {
      * which allows the compiler to generate better assembly code when the compare and swap
      * is used in a loop.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val someBool = AtomicBool.new(true)
-     * check(someBool.compareAndSwap(true, false, Ordering.Relaxed) == true)
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * check(someBool.compareAndSwap(true, true, Ordering.Relaxed) == false)
-     * check(someBool.load(Ordering.Relaxed) == false)
-     * ```
      */
-    public fun compareAndSwap(current: Boolean, new: Boolean, order: Ordering): Boolean {
-        return compareExchange(current, new, order, strongestFailureOrdering(order)).value
-    }
+    public fun compareAndSwap(current: Boolean, new: Boolean, order: Ordering): Boolean = compareExchange(current, new, order, strongestFailureOrdering(order)).value
 
     /**
      * Fetches the value, and applies a function to it that returns an optional
@@ -306,18 +227,6 @@ public class AtomicBool(value: Boolean) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val x = AtomicBool.new(false)
-     * check(x.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, { null }) == Result.failure(false))
-     * check(x.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, { x1 -> !x1 }) == Result.success(false))
-     * check(x.tryUpdate(Ordering.SeqCst, Ordering.SeqCst, { x1 -> !x1 }) == Result.success(true))
-     * check(x.load(Ordering.SeqCst) == false)
-     * ```
      */
     public fun tryUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean?): AtomicResult<Boolean> {
         checkAtomicFailureOrdering(fetchOrder)
@@ -333,9 +242,7 @@ public class AtomicBool(value: Boolean) {
     /**
      * An alias for [AtomicBool.tryUpdate].
      */
-    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean?): AtomicResult<Boolean> {
-        return tryUpdate(setOrder, fetchOrder, f)
-    }
+    public fun fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean?): AtomicResult<Boolean> = tryUpdate(setOrder, fetchOrder, f)
 
     /**
      * Fetches the value, applies a function to it that it return a new value.
@@ -369,21 +276,8 @@ public class AtomicBool(value: Boolean) {
      * [ABA Problem]: https://en.wikipedia.org/wiki/AbaProblem
      * [compare-and-swap operation]: https://en.wikipedia.org/wiki/Compare-and-swap
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val x = AtomicBool.new(false)
-     * check(x.update(Ordering.SeqCst, Ordering.SeqCst, { x1 -> !x1 }) == false)
-     * check(x.update(Ordering.SeqCst, Ordering.SeqCst, { x1 -> !x1 }) == true)
-     * check(x.load(Ordering.SeqCst) == false)
-     * ```
      */
-    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean {
-        return tryUpdate(setOrder, fetchOrder, f).value
-    }
+    public fun update(setOrder: Ordering, fetchOrder: Ordering, f: (Boolean) -> Boolean): Boolean = tryUpdate(setOrder, fetchOrder, f).value
 
     /**
      * Logical "and" with a boolean value.
@@ -401,26 +295,8 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val foo = AtomicBool.new(true)
-     * check(foo.fetchAnd(false, Ordering.SeqCst) == true)
-     * check(foo.load(Ordering.SeqCst) == false)
-     * val foo1 = AtomicBool.new(true)
-     * check(foo1.fetchAnd(true, Ordering.SeqCst) == true)
-     * check(foo1.load(Ordering.SeqCst) == true)
-     * val foo2 = AtomicBool.new(false)
-     * check(foo2.fetchAnd(false, Ordering.SeqCst) == false)
-     * check(foo2.load(Ordering.SeqCst) == false)
-     * ```
      */
-    public fun fetchAnd(value: Boolean, order: Ordering): Boolean {
-        return update(order, Ordering.Relaxed) { previous -> previous and value }
-    }
+    public fun fetchAnd(value: Boolean, order: Ordering): Boolean = update(order, Ordering.Relaxed) { previous -> previous and value }
 
     /**
      * Logical "or" with a boolean value.
@@ -438,26 +314,8 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val foo = AtomicBool.new(true)
-     * check(foo.fetchOr(false, Ordering.SeqCst) == true)
-     * check(foo.load(Ordering.SeqCst) == true)
-     * val foo1 = AtomicBool.new(false)
-     * check(foo1.fetchOr(true, Ordering.SeqCst) == false)
-     * check(foo1.load(Ordering.SeqCst) == true)
-     * val foo2 = AtomicBool.new(false)
-     * check(foo2.fetchOr(false, Ordering.SeqCst) == false)
-     * check(foo2.load(Ordering.SeqCst) == false)
-     * ```
      */
-    public fun fetchOr(value: Boolean, order: Ordering): Boolean {
-        return update(order, Ordering.Relaxed) { previous -> previous or value }
-    }
+    public fun fetchOr(value: Boolean, order: Ordering): Boolean = update(order, Ordering.Relaxed) { previous -> previous or value }
 
     /**
      * Logical "xor" with a boolean value.
@@ -475,26 +333,8 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val foo = AtomicBool.new(true)
-     * check(foo.fetchXor(false, Ordering.SeqCst) == true)
-     * check(foo.load(Ordering.SeqCst) == true)
-     * val foo1 = AtomicBool.new(true)
-     * check(foo1.fetchXor(true, Ordering.SeqCst) == true)
-     * check(foo1.load(Ordering.SeqCst) == false)
-     * val foo2 = AtomicBool.new(false)
-     * check(foo2.fetchXor(false, Ordering.SeqCst) == false)
-     * check(foo2.load(Ordering.SeqCst) == false)
-     * ```
      */
-    public fun fetchXor(value: Boolean, order: Ordering): Boolean {
-        return update(order, Ordering.Relaxed) { previous -> previous xor value }
-    }
+    public fun fetchXor(value: Boolean, order: Ordering): Boolean = update(order, Ordering.Relaxed) { previous -> previous xor value }
 
     /**
      * Logical "nand" with a boolean value.
@@ -512,27 +352,8 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val foo = AtomicBool.new(true)
-     * check(foo.fetchNand(false, Ordering.SeqCst) == true)
-     * check(foo.load(Ordering.SeqCst) == true)
-     * val foo1 = AtomicBool.new(true)
-     * check(foo1.fetchNand(true, Ordering.SeqCst) == true)
-     * check(foo1.load(Ordering.SeqCst).toInt() == 0)
-     * check(foo1.load(Ordering.SeqCst) == false)
-     * val foo2 = AtomicBool.new(false)
-     * check(foo2.fetchNand(false, Ordering.SeqCst) == false)
-     * check(foo2.load(Ordering.SeqCst) == true)
-     * ```
      */
-    public fun fetchNand(value: Boolean, order: Ordering): Boolean {
-        return update(order, Ordering.Relaxed) { previous -> !(previous and value) }
-    }
+    public fun fetchNand(value: Boolean, order: Ordering): Boolean = update(order, Ordering.Relaxed) { previous -> !(previous and value) }
 
     /**
      * Logical "not" with a boolean value.
@@ -550,25 +371,17 @@ public class AtomicBool(value: Boolean) {
      * **Note:** This method is only available on platforms that support atomic
      * operations on `UByte`.
      *
-     * # Examples
-     *
-     * ```kotlin
-     * import std.sync.atomic.AtomicBool
-     * import std.sync.atomic.Ordering
-     *
-     * val foo = AtomicBool.new(true)
-     * check(foo.fetchNot(Ordering.SeqCst) == true)
-     * check(foo.load(Ordering.SeqCst) == false)
-     * val foo1 = AtomicBool.new(false)
-     * check(foo1.fetchNot(Ordering.SeqCst) == false)
-     * check(foo1.load(Ordering.SeqCst) == true)
-     * ```
      */
-    public fun fetchNot(order: Ordering): Boolean {
-        return update(order, Ordering.Relaxed) { !it }
-    }
+    public fun fetchNot(order: Ordering): Boolean = update(order, Ordering.Relaxed) { !it }
 
     public companion object {
+        public fun fromPtrRaw(pointer: CPointer<Boolean>): AtomicBool = fromPtr(pointer)
+
+        public fun fromPtr(pointer: CPointer<Boolean>): AtomicBool = AtomicBool(atomicWordView(AtomicWordKind.BOOL, pointer.address))
+        public fun fromMut(value: AtomicMutableValue<Boolean>): AtomicBool = AtomicBool(value.cell.borrow())
+        public fun getMutSlice(values: List<AtomicBool>): List<AtomicMutableValue<Boolean>> = values.map { it.getMut() }
+        public fun fromMutSlice(values: List<AtomicMutableValue<Boolean>>): List<AtomicBool> = values.map { fromMut(it) }
+
         public fun new(value: Boolean): AtomicBool = AtomicBool(value)
     }
 }

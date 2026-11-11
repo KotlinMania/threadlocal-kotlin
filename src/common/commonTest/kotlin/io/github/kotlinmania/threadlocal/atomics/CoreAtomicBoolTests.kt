@@ -21,41 +21,45 @@ public class CoreAtomicBoolTests {
 
     @Test
     public fun storeIllegalRtStoreAcquireOrdering() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val a = AtomicBool.new(false)
-            val ord = Ordering.Acquire
-            a.store(true, ord)
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val a = AtomicBool.new(false)
+                val ord = Ordering.Acquire
+                a.store(true, ord)
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire store"))
     }
 
     @Test
     public fun storeIllegalRtStoreAcqRelOrdering() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val a = AtomicBool.new(false)
-            val ord = Ordering.AcqRel
-            a.store(true, ord)
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val a = AtomicBool.new(false)
+                val ord = Ordering.AcqRel
+                a.store(true, ord)
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release store"))
     }
 
     @Test
     public fun storeIllegalRtLoadReleaseOrdering() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val a = AtomicBool.new(false)
-            val ord = Ordering.Release
-            a.load(ord)
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val a = AtomicBool.new(false)
+                val ord = Ordering.Release
+                a.load(ord)
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as a release load"))
     }
 
     @Test
     public fun storeIllegalRtLoadAcqRelOrdering() {
-        val failure = assertFailsWith<IllegalStateException> {
-            val a = AtomicBool.new(false)
-            val ord = Ordering.AcqRel
-            a.load(ord)
-        }
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                val a = AtomicBool.new(false)
+                val ord = Ordering.AcqRel
+                a.load(ord)
+            }
         assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release load"))
     }
 
@@ -77,5 +81,21 @@ public class CoreAtomicBoolTests {
         check(a.load(SeqCst) == false)
         check(a.fetchNand(true, SeqCst) == false)
         check(a.load(SeqCst) == true)
+    }
+
+    @Test
+    public fun atomicAccessBool() {
+        val atom = AtomicBool.new(false)
+        check(!atom.getMut().value)
+        atom.store(true, SeqCst)
+        check(atom.getMut().value)
+        atom.fetchOr(false, SeqCst)
+        check(atom.getMut().value)
+        atom.fetchAnd(false, SeqCst)
+        check(!atom.getMut().value)
+        atom.fetchNand(true, SeqCst)
+        check(atom.getMut().value)
+        atom.fetchXor(true, SeqCst)
+        check(!atom.getMut().value)
     }
 }

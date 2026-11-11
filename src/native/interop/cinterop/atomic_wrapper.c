@@ -335,3 +335,186 @@ void km_atomic_spin_loop(void) {
     __asm__ __volatile__("pause");
 #endif
 }
+
+/* thread_local/src/thread_id.rs: lowest-first ID recycling with an OS TLS
+ * destructor. A live thread owns its guard until the OS invokes destruction. */
+#ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
+
+typedef struct { uint64_t id; } km_thread_guard;
+static atomic_flag km_id_lock = ATOMIC_FLAG_INIT;
+static uint64_t km_id_next;
+static uint64_t* km_id_heap;
+static size_t km_id_count;
+static size_t km_id_capacity;
+static void km_id_acquire(void) {
+    while (atomic_flag_test_and_set_explicit(&km_id_lock, memory_order_acquire)) {}
+}
+static void km_id_release(void) {
+    atomic_flag_clear_explicit(&km_id_lock, memory_order_release);
+}
+static void km_id_drop(void* value) {
+    km_thread_guard* guard = (km_thread_guard*)value;
+    if (!guard) return;
+    km_id_acquire();
+    size_t i = km_id_count++;
+    while (i && km_id_heap[(i - 1) / 2] > guard->id) {
+        km_id_heap[i] = km_id_heap[(i - 1) / 2];
+        i = (i - 1) / 2;
+    }
+    km_id_heap[i] = guard->id;
+    km_id_release();
+    free(guard);
+}
+#ifdef _WIN32
+static DWORD km_id_key = FLS_OUT_OF_INDEXES;
+static INIT_ONCE km_id_once = INIT_ONCE_STATIC_INIT;
+static VOID CALLBACK km_id_fls_drop(PVOID value) { km_id_drop(value); }
+static BOOL CALLBACK km_id_init(PINIT_ONCE once, PVOID arg, PVOID* context) {
+    (void)once; (void)arg; (void)context;
+    km_id_key = FlsAlloc(km_id_fls_drop);
+    return km_id_key != FLS_OUT_OF_INDEXES;
+}
+#else
+static pthread_key_t km_id_key;
+static pthread_once_t km_id_once = PTHREAD_ONCE_INIT;
+static int km_id_init_error;
+static void km_id_init(void) { km_id_init_error = pthread_key_create(&km_id_key, km_id_drop); }
+#endif
+uint64_t km_thread_id_get(void) {
+#ifdef _WIN32
+    if (!InitOnceExecuteOnce(&km_id_once, km_id_init, NULL, NULL)) return UINT64_MAX;
+    km_thread_guard* guard = (km_thread_guard*)FlsGetValue(km_id_key);
+#else
+    if (pthread_once(&km_id_once, km_id_init) || km_id_init_error) return UINT64_MAX;
+    km_thread_guard* guard = (km_thread_guard*)pthread_getspecific(km_id_key);
+#endif
+    if (guard) return guard->id;
+    guard = (km_thread_guard*)malloc(sizeof(*guard));
+    if (!guard) return UINT64_MAX;
+    km_id_acquire();
+    if (km_id_count) {
+        guard->id = km_id_heap[0];
+        const uint64_t last = km_id_heap[--km_id_count];
+        size_t i = 0;
+        while (i * 2 + 1 < km_id_count) {
+            size_t child = i * 2 + 1;
+            if (child + 1 < km_id_count && km_id_heap[child + 1] < km_id_heap[child]) ++child;
+            if (km_id_heap[child] >= last) break;
+            km_id_heap[i] = km_id_heap[child];
+            i = child;
+        }
+        if (km_id_count) km_id_heap[i] = last;
+    } else {
+        if (km_id_next >= SIZE_MAX / sizeof(uint64_t)) {
+            km_id_release(); free(guard); return UINT64_MAX;
+        }
+        if (km_id_next == km_id_capacity) {
+            size_t capacity = km_id_capacity ? km_id_capacity * 2 : 16;
+            if (capacity < km_id_capacity || capacity > SIZE_MAX / sizeof(uint64_t)) {
+                km_id_release(); free(guard); return UINT64_MAX;
+            }
+            uint64_t* heap = (uint64_t*)realloc(km_id_heap, capacity * sizeof(uint64_t));
+            if (!heap) { km_id_release(); free(guard); return UINT64_MAX; }
+            km_id_heap = heap;
+            km_id_capacity = capacity;
+        }
+        guard->id = km_id_next++;
+    }
+    km_id_release();
+#ifdef _WIN32
+    const int registered = FlsSetValue(km_id_key, guard) != 0;
+#else
+    const int registered = pthread_setspecific(km_id_key, guard) == 0;
+#endif
+    if (!registered) { km_id_drop(guard); return UINT64_MAX; }
+    return guard->id;
+}
+
+int km_atomic_has_128(void) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    return 1;
+#else
+    return 0;
+#endif
+}
+void* km_atomic_wide_alloc(int is_signed, km_atomic_128_bits_t value) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    if (is_signed) return km_atomic_i128_alloc_bits(value);
+    return km_atomic_u128_alloc_bits(value);
+#else
+    (void)is_signed; (void)value; return NULL;
+#endif
+}
+void km_atomic_wide_free(int is_signed, void* cell) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    if (is_signed) km_atomic_i128_free((km_atomic_i128_t*)cell);
+    else km_atomic_u128_free((km_atomic_u128_t*)cell);
+#else
+    (void)is_signed; if (cell) abort();
+#endif
+}
+km_atomic_128_bits_t km_atomic_wide_load(int is_signed, void* cell) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    if (is_signed) return km_atomic_i128_load_bits((km_atomic_i128_t*)cell, memory_order_seq_cst);
+    return km_atomic_u128_load_bits((km_atomic_u128_t*)cell, memory_order_seq_cst);
+#else
+    (void)is_signed; (void)cell; abort();
+#endif
+}
+void km_atomic_wide_store(int is_signed, void* cell, km_atomic_128_bits_t value) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    if (is_signed) km_atomic_i128_store_bits((km_atomic_i128_t*)cell, value, memory_order_seq_cst);
+    else km_atomic_u128_store_bits((km_atomic_u128_t*)cell, value, memory_order_seq_cst);
+#else
+    (void)is_signed; (void)cell; (void)value; abort();
+#endif
+}
+bool km_atomic_wide_compare_exchange(int is_signed, void* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, km_atomic_128_bits_t* previous) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    if (is_signed) return km_atomic_i128_compare_exchange_bits((km_atomic_i128_t*)cell, expected, desired, memory_order_seq_cst, memory_order_seq_cst, previous);
+    return km_atomic_u128_compare_exchange_bits((km_atomic_u128_t*)cell, expected, desired, memory_order_seq_cst, memory_order_seq_cst, previous);
+#else
+    (void)is_signed; (void)cell; (void)expected; (void)desired; (void)previous; abort();
+#endif
+}
+km_atomic_128_bits_t km_atomic_wide_fetch(int is_signed, void* cell, int operation, km_atomic_128_bits_t operand) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+#define KM_WIDE_FETCH_CASE(code, op) case code: if (is_signed) return km_atomic_i128_fetch_##op##_bits((km_atomic_i128_t*)cell, operand, memory_order_seq_cst); else return km_atomic_u128_fetch_##op##_bits((km_atomic_u128_t*)cell, operand, memory_order_seq_cst);
+    switch (operation) {
+        KM_WIDE_FETCH_CASE(0, add)
+        KM_WIDE_FETCH_CASE(1, sub)
+        KM_WIDE_FETCH_CASE(2, and)
+        KM_WIDE_FETCH_CASE(3, or)
+        KM_WIDE_FETCH_CASE(4, xor)
+        KM_WIDE_FETCH_CASE(5, nand)
+        case 6: if (is_signed) return km_atomic_i128_fetch_max_bits((km_atomic_i128_t*)cell, operand, memory_order_seq_cst); else return km_atomic_u128_fetch_umax_bits((km_atomic_u128_t*)cell, operand, memory_order_seq_cst);
+        case 7: if (is_signed) return km_atomic_i128_fetch_min_bits((km_atomic_i128_t*)cell, operand, memory_order_seq_cst); else return km_atomic_u128_fetch_umin_bits((km_atomic_u128_t*)cell, operand, memory_order_seq_cst);
+        default: abort();
+    }
+#undef KM_WIDE_FETCH_CASE
+#else
+    (void)is_signed; (void)cell; (void)operation; (void)operand; abort();
+#endif
+}
+
+size_t km_atomic_wide_size(void) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    return km_atomic_u128_size();
+#else
+    return 0;
+#endif
+}
+size_t km_atomic_wide_align(void) {
+#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+    return km_atomic_u128_align();
+#else
+    return 0;
+#endif
+}

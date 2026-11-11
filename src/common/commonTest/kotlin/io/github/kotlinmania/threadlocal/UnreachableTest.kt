@@ -1,6 +1,10 @@
 // port-lint: tests unreachable.rs
 package io.github.kotlinmania.threadlocal
 
+import io.github.kotlinmania.threadlocal.unreachable.uncheckedUnwrap
+import io.github.kotlinmania.threadlocal.unreachable.uncheckedUnwrapErr
+import io.github.kotlinmania.threadlocal.unreachable.uncheckedUnwrapNone
+import io.github.kotlinmania.threadlocal.unreachable.uncheckedUnwrapOk
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,11 +27,11 @@ class UnreachableTest {
 
     @Test
     fun testUncheckedResult() {
-        val ok = TryResult(42, null)
+        val ok = Result.success(42)
         assertEquals(42, ok.uncheckedUnwrapOk())
 
-        val err = TryResult<Int>(null, "failed")
-        assertEquals("failed", err.uncheckedUnwrapErr())
+        val err = Result.failure<Int>(IllegalStateException("failed"))
+        assertEquals("failed", err.uncheckedUnwrapErr().message)
 
         assertFailsWith<IllegalStateException> {
             err.uncheckedUnwrapOk()

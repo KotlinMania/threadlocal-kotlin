@@ -233,4 +233,3 @@ package io.github.kotlinmania.threadlocal.atomics
 // Clippy complains about the pattern of "safe function calling unsafe function taking pointers".
 // This happens with AtomicPtr intrinsics but is fine, as the pointers clippy is concerned about
 // are just normal values that get loaded/stored, but not dereferenced.
-

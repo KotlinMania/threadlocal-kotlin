@@ -99,6 +99,7 @@ internal fun strongestFailureOrdering(order: Ordering): Ordering =
         Ordering.Acquire -> Ordering.Acquire
         Ordering.AcqRel -> Ordering.Acquire
     }
+
 // Rust core's atomic_load/atomic_store/compare_exchange validation remains
 // observable even when the Kotlin backend uses stronger SeqCst operations.
 internal fun checkAtomicLoadOrdering(order: Ordering) {

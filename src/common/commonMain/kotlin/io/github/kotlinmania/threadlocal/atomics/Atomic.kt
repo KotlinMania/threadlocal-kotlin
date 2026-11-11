@@ -1,59 +1,70 @@
 // port-lint: source tmp/rust_core/sync/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
-// slice: source lines 246-401
-import io.github.kotlinmania.threadlocal.compat.UnsafeCell
-import io.github.kotlinmania.threadlocal.compat.Sized
-import io.github.kotlinmania.threadlocal.compat.Copy
-import io.github.kotlinmania.threadlocal.atomics.Ordering
+import io.github.kotlinmania.threadlocal.compat.CPointer
 
-class Align1<T>(val value: T)
-class Align2<T>(val value: T)
-class Align4<T>(val value: T)
-class Align8<T>(val value: T)
-class Align16<T>(val value: T)
-
-/**
- * A marker trait for primitive types which can be modified atomically.
- *
- * This is an implementation detail for [Atomic]<T> which may disappear or be replaced at any time.
- */
-// # Safety
-// Types implementing this trait must be primitives that can be modified atomically.
-// The associated `Self.Storage` type must have the same size, but may have fewer validity
-// invariants or a higher alignment requirement than `Self`.
-public interface AtomicPrimitive : Sized, Copy
-
-/**
- * A memory location which can be safely modified from multiple threads.
- *
- * Rust gives this the size, bit validity, and alignment of its primitive
- * storage. Managed Kotlin storage preserves value behavior and strengthens all
- * operations to SeqCst, but does not promise the Rust raw-memory layout.
- *
- * **Note:** This type is only available on platforms that support atomic loads
- * and stores of `T`.
- */
-public class Atomic<T : AtomicPrimitive> {
-    public val v: UnsafeCell<T>
-
-    public constructor(value: T) {
-        v = UnsafeCell(value)
-    }
+/** A memory location which can be safely modified from multiple threads. */
+public class Atomic<T> private constructor(
+    private val layout: AtomicLayout<T>?,
+    private val storage: AtomicWordStorage?,
+    private val wideLayout: AtomicWideLayout<T>?,
+    private val wideStorage: AtomicWideStorage?,
+) : AutoCloseable {
+    public constructor(value: T, layout: AtomicLayout<T>) : this(layout, atomicWordStorage(layout.kind, layout.encode(value)), null, null)
+    public constructor(value: T, layout: AtomicWideLayout<T>) : this(null, null, layout, atomicWideStorage(layout.signed, layout.encode(value)))
 
     public fun load(order: Ordering = Ordering.SeqCst): T {
         checkAtomicLoadOrdering(order)
-        return v.get()
+        if (layout != null) return layout.decode(checkNotNull(storage).load())
+        return checkNotNull(wideLayout).decode(checkNotNull(wideStorage).load())
     }
 
     public fun store(value: T, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        v.set(value)
+        if (layout != null) {
+            checkNotNull(storage).store(layout.encode(value))
+        } else {
+            checkNotNull(wideStorage).store(checkNotNull(wideLayout).encode(value))
+        }
     }
 
     public fun swap(value: T, order: Ordering = Ordering.SeqCst): T {
-        // All five orderings are valid for RMW. Storage is SeqCst.
         strongestFailureOrdering(order)
-        return v.exchange(value)
+        if (layout != null) {
+            val cell = checkNotNull(storage)
+            var previous = layout.encode(layout.decode(cell.load()))
+            while (true) {
+                val observed = layout.encode(layout.decode(cell.compareAndExchange(previous, layout.encode(value))))
+                if (previous == observed) return layout.decode(previous)
+                previous = observed
+            }
+        }
+        val wide = checkNotNull(wideLayout)
+        val cell = checkNotNull(wideStorage)
+        var previous = cell.load()
+        while (true) {
+            val result = cell.compare(previous, wide.encode(value))
+            if (result.success) return wide.decode(previous)
+            previous = result.value
+        }
+    }
+
+    public fun asPtr(): CPointer<T> {
+        if (layout != null) return CPointer(checkNotNull(checkNotNull(storage).address) { "This backend has no address-bearing atomic storage" }, layout)
+        return CPointer(checkNotNull(checkNotNull(wideStorage).address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = wideLayout)
+    }
+
+    public override fun close() {
+        storage?.close()
+        wideStorage?.close()
+    }
+
+    public companion object {
+        public fun <T> fromPtr(pointer: CPointer<T>): Atomic<T> {
+            val wide = pointer.wideLayout
+            if (wide != null) return Atomic(null, null, wide, atomicWideView(wide.signed, pointer.address))
+            val layout = checkNotNull(pointer.layout) { "A typed atomic layout is required" }
+            return Atomic(layout, atomicWordView(layout.kind, pointer.address), null, null)
+        }
     }
 }
