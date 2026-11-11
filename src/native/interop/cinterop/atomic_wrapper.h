@@ -53,6 +53,7 @@ void km_atomic_spin_loop(void);
 #define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                        \
     typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                    \
     km_atomic_##suffix##_t* km_atomic_##suffix##_alloc(ctype initial);             \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc_array(size_t count, ctype initial); \
     void km_atomic_##suffix##_free(km_atomic_##suffix##_t* cell);                  \
     size_t km_atomic_##suffix##_align(void);                                       \
     size_t km_atomic_##suffix##_size(void);                                        \

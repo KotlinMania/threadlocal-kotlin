@@ -88,12 +88,18 @@ static void km_atomic_release_storage(void* cell) {
 }
 
 #define KM_ATOMIC_CORE_OPS(suffix, ctype)                                          \
-    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc(ctype initial) {             \
-        km_atomic_##suffix##_t* cell = km_atomic_allocate_storage(                  \
-            sizeof(*cell), _Alignof(km_atomic_##suffix##_t));                      \
-        if (cell != NULL) atomic_init(&cell->v, initial);                           \
-        return cell;                                                              \
-    }                                                                             \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc_array(size_t count, ctype initial) { \
+        if (count > SIZE_MAX / sizeof(km_atomic_##suffix##_t)) return NULL;       \
+        km_atomic_##suffix##_t* cell = km_atomic_allocate_storage(               \
+            count * sizeof(*cell), _Alignof(km_atomic_##suffix##_t));            \
+        if (cell != NULL) {                                                     \
+            for (size_t i = 0; i < count; ++i) atomic_init(&cell[i].v, initial); \
+        }                                                                       \
+        return cell;                                                            \
+    }                                                                           \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc(ctype initial) {          \
+        return km_atomic_##suffix##_alloc_array(1, initial);                     \
+    }                                                                           \
     void km_atomic_##suffix##_free(km_atomic_##suffix##_t* cell) {                  \
         km_atomic_release_storage(cell);                                                               \
     }                                                                             \
