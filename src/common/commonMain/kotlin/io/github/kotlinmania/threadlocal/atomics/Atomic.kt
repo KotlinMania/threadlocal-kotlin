@@ -27,9 +27,9 @@ public interface AtomicPrimitive : Sized, Copy
 /**
  * A memory location which can be safely modified from multiple threads.
  *
- * This has the same size and bit validity as the underlying type `T`. However,
- * the alignment of this type is always equal to its size, even on targets where
- * `T` has alignment less than its size.
+ * Rust gives this the size, bit validity, and alignment of its primitive
+ * storage. Managed Kotlin storage preserves value behavior and strengthens all
+ * operations to SeqCst, but does not promise the Rust raw-memory layout.
  *
  * **Note:** This type is only available on platforms that support atomic loads
  * and stores of `T`.
@@ -42,16 +42,18 @@ public class Atomic<T : AtomicPrimitive> {
     }
 
     public fun load(order: Ordering = Ordering.SeqCst): T {
+        checkAtomicLoadOrdering(order)
         return v.get()
     }
 
     public fun store(value: T, order: Ordering = Ordering.SeqCst) {
+        checkAtomicStoreOrdering(order)
         v.set(value)
     }
 
     public fun swap(value: T, order: Ordering = Ordering.SeqCst): T {
-        val old = v.get()
-        v.set(value)
-        return old
+        // All five orderings are valid for RMW. Storage is SeqCst.
+        strongestFailureOrdering(order)
+        return v.exchange(value)
     }
 }

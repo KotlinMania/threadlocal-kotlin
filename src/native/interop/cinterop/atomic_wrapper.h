@@ -36,6 +36,7 @@ int km_failure_order(int order);
 /* Cross-thread and single-thread fences. */
 void km_atomic_thread_fence(int order);
 void km_atomic_signal_fence(int order);
+void km_atomic_spin_loop(void);
 
 #define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                     \
     typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                 \

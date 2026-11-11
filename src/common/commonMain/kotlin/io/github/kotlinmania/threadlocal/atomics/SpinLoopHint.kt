@@ -8,6 +8,8 @@ package io.github.kotlinmania.threadlocal.atomics
  * 
  * [`hint.spinLoop`]: crate.hint.spinLoop
  */
-fun spinLoopHint() {
-    spinLoop()
+public fun spinLoopHint() {
+    platformAtomicSpinLoop()
 }
+
+internal expect fun platformAtomicSpinLoop()

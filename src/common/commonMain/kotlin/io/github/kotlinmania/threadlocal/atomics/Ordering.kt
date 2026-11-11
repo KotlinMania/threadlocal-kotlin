@@ -99,3 +99,28 @@ internal fun strongestFailureOrdering(order: Ordering): Ordering =
         Ordering.Acquire -> Ordering.Acquire
         Ordering.AcqRel -> Ordering.Acquire
     }
+// Rust core's atomic_load/atomic_store/compare_exchange validation remains
+// observable even when the Kotlin backend uses stronger SeqCst operations.
+internal fun checkAtomicLoadOrdering(order: Ordering) {
+    when (order) {
+        Ordering.Release -> error("there is no such thing as a release load")
+        Ordering.AcqRel -> error("there is no such thing as an acquire-release load")
+        else -> Unit
+    }
+}
+
+internal fun checkAtomicStoreOrdering(order: Ordering) {
+    when (order) {
+        Ordering.Acquire -> error("there is no such thing as an acquire store")
+        Ordering.AcqRel -> error("there is no such thing as an acquire-release store")
+        else -> Unit
+    }
+}
+
+internal fun checkAtomicFailureOrdering(order: Ordering) {
+    when (order) {
+        Ordering.Release -> error("there is no such thing as a release failure ordering")
+        Ordering.AcqRel -> error("there is no such thing as an acquire-release failure ordering")
+        else -> Unit
+    }
+}

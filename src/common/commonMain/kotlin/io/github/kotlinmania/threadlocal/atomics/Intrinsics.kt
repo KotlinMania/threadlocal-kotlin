@@ -6,12 +6,6 @@ import io.github.kotlinmania.threadlocal.compat.CPointer
 import io.github.kotlinmania.threadlocal.compat.Copy
 import io.github.kotlinmania.threadlocal.atomics.Ordering
 
-// Simple result wrapper for compare-exchange (Rust Result<T, T>)
-public data class AtomicResult<T>(val value: T, val success: Boolean) {
-    public fun ok(): T? = if (success) value else null
-    public fun err(): T? = if (!success) value else null
-}
-
 fun <T : Copy> atomicStore(dst: CPointer<T>, value: T, order: Ordering) {
     // Platform-specific implementation needed (JVM: VarHandle/Unsafe, Native: C atomics)
     throw UnsupportedOperationException("atomicStore: platform implementation required")
@@ -121,5 +115,5 @@ fun <T : Copy> atomicUmin(dst: CPointer<T>, value: T, order: Ordering): T {
  * There are 3 different ways to import an atomic fence:
  */
 fun atomicFence(order: Ordering = Ordering.SeqCst) {
-    throw UnsupportedOperationException("atomicFence: platform implementation required")
+    fence(order)
 }

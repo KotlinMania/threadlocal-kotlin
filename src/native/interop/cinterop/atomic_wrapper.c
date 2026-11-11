@@ -31,7 +31,8 @@ void km_atomic_signal_fence(int order) {
  * and the strongest valid failure ordering for the failure side.
  */
 #define KM_CAS_LOOP(suffix, ctype, derive_next)                                \
-    ctype prev = atomic_load_explicit(&cell->v, (memory_order)order);           \
+    ctype prev = atomic_load_explicit(&cell->v,                               \
+        (memory_order)km_failure_order(order));                                \
     for (;;) {                                                                  \
         ctype witnessed = prev;                                                 \
         if (atomic_compare_exchange_weak_explicit(                               \
@@ -171,3 +172,11 @@ KM_ATOMIC_FETCH_OP(usize, umax, uintptr_t, (prev > operand ? prev : operand))
 KM_ATOMIC_FETCH_OP(usize, umin, uintptr_t, (prev < operand ? prev : operand))
 
 KM_ATOMIC_CORE_OPS(ptr, km_atomic_ptr_value_t)
+/* Rust core::hint::spin_loop architecture hints; a hint, never synchronization. */
+void km_atomic_spin_loop(void) {
+#if defined(__aarch64__)
+    __asm__ __volatile__("yield");
+#elif defined(__x86_64__)
+    __asm__ __volatile__("pause");
+#endif
+}
