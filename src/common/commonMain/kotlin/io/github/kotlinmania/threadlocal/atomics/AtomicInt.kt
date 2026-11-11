@@ -14,7 +14,7 @@ import kotlin.concurrent.atomics.AtomicLong as KotlinAtomicLong
 // AtomicIsize/AtomicUsize use Long/ULong carriers with target-width normalization.
 
 public class AtomicI8(value: Byte) {
-    private val cell = KotlinAtomicLong((value).toByte().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -54,7 +54,7 @@ public class AtomicI8(value: Byte) {
      */
     public fun store(value: Byte, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toByte().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -141,8 +141,8 @@ public class AtomicI8(value: Byte) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toByte().toLong(), (new).toByte().toLong())
-        return AtomicResult((previous).toByte(), previous == (current).toByte().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toByte(), previous == current.toLong())
     }
 
     /**
@@ -517,7 +517,7 @@ public class AtomicI8(value: Byte) {
      * ```
      */
     public fun fetchMin(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toByte())).toByte() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -544,7 +544,7 @@ public class AtomicI8(value: Byte) {
      * ```
      */
     public fun fetchMax(value: Byte, order: Ordering): Byte {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toByte())).toByte() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -556,7 +556,7 @@ public fun defaultAtomicI8(): AtomicI8 = AtomicI8(0)
 public fun fromAtomicI8(value: Byte): AtomicI8 = AtomicI8(value)
 
 public class AtomicU8(value: UByte) {
-    private val cell = KotlinAtomicLong((value).toUByte().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -596,7 +596,7 @@ public class AtomicU8(value: UByte) {
      */
     public fun store(value: UByte, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toUByte().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -683,8 +683,8 @@ public class AtomicU8(value: UByte) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toUByte().toLong(), (new).toUByte().toLong())
-        return AtomicResult((previous).toUByte(), previous == (current).toUByte().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toUByte(), previous == current.toLong())
     }
 
     /**
@@ -1059,7 +1059,7 @@ public class AtomicU8(value: UByte) {
      * ```
      */
     public fun fetchMin(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toUByte())).toUByte() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -1086,7 +1086,7 @@ public class AtomicU8(value: UByte) {
      * ```
      */
     public fun fetchMax(value: UByte, order: Ordering): UByte {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toUByte())).toUByte() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -1098,7 +1098,7 @@ public fun defaultAtomicU8(): AtomicU8 = AtomicU8(0u)
 public fun fromAtomicU8(value: UByte): AtomicU8 = AtomicU8(value)
 
 public class AtomicI16(value: Short) {
-    private val cell = KotlinAtomicLong((value).toShort().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -1138,7 +1138,7 @@ public class AtomicI16(value: Short) {
      */
     public fun store(value: Short, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toShort().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -1225,8 +1225,8 @@ public class AtomicI16(value: Short) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toShort().toLong(), (new).toShort().toLong())
-        return AtomicResult((previous).toShort(), previous == (current).toShort().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toShort(), previous == current.toLong())
     }
 
     /**
@@ -1601,7 +1601,7 @@ public class AtomicI16(value: Short) {
      * ```
      */
     public fun fetchMin(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toShort())).toShort() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -1628,7 +1628,7 @@ public class AtomicI16(value: Short) {
      * ```
      */
     public fun fetchMax(value: Short, order: Ordering): Short {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toShort())).toShort() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -1640,7 +1640,7 @@ public fun defaultAtomicI16(): AtomicI16 = AtomicI16(0)
 public fun fromAtomicI16(value: Short): AtomicI16 = AtomicI16(value)
 
 public class AtomicU16(value: UShort) {
-    private val cell = KotlinAtomicLong((value).toUShort().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -1680,7 +1680,7 @@ public class AtomicU16(value: UShort) {
      */
     public fun store(value: UShort, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toUShort().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -1767,8 +1767,8 @@ public class AtomicU16(value: UShort) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toUShort().toLong(), (new).toUShort().toLong())
-        return AtomicResult((previous).toUShort(), previous == (current).toUShort().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toUShort(), previous == current.toLong())
     }
 
     /**
@@ -2143,7 +2143,7 @@ public class AtomicU16(value: UShort) {
      * ```
      */
     public fun fetchMin(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toUShort())).toUShort() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -2170,7 +2170,7 @@ public class AtomicU16(value: UShort) {
      * ```
      */
     public fun fetchMax(value: UShort, order: Ordering): UShort {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toUShort())).toUShort() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -2182,7 +2182,7 @@ public fun defaultAtomicU16(): AtomicU16 = AtomicU16(0u)
 public fun fromAtomicU16(value: UShort): AtomicU16 = AtomicU16(value)
 
 public class AtomicI32(value: Int) {
-    private val cell = KotlinAtomicLong((value).toInt().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -2222,7 +2222,7 @@ public class AtomicI32(value: Int) {
      */
     public fun store(value: Int, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toInt().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -2309,8 +2309,8 @@ public class AtomicI32(value: Int) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toInt().toLong(), (new).toInt().toLong())
-        return AtomicResult((previous).toInt(), previous == (current).toInt().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toInt(), previous == current.toLong())
     }
 
     /**
@@ -2534,7 +2534,7 @@ public class AtomicI32(value: Int) {
      * ```kotlin
      */
     public fun fetchAdd(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toInt() }
+        return update(order, Ordering.Relaxed) { previous -> previous + value }
     }
 
     /**
@@ -2556,7 +2556,7 @@ public class AtomicI32(value: Int) {
      * ```kotlin
      */
     public fun fetchSub(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toInt() }
+        return update(order, Ordering.Relaxed) { previous -> previous - value }
     }
 
     /**
@@ -2685,7 +2685,7 @@ public class AtomicI32(value: Int) {
      * ```
      */
     public fun fetchMin(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toInt())).toInt() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -2712,7 +2712,7 @@ public class AtomicI32(value: Int) {
      * ```
      */
     public fun fetchMax(value: Int, order: Ordering): Int {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toInt())).toInt() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -2724,7 +2724,7 @@ public fun defaultAtomicI32(): AtomicI32 = AtomicI32(0)
 public fun fromAtomicI32(value: Int): AtomicI32 = AtomicI32(value)
 
 public class AtomicU32(value: UInt) {
-    private val cell = KotlinAtomicLong((value).toUInt().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -2764,7 +2764,7 @@ public class AtomicU32(value: UInt) {
      */
     public fun store(value: UInt, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toUInt().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -2851,8 +2851,8 @@ public class AtomicU32(value: UInt) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toUInt().toLong(), (new).toUInt().toLong())
-        return AtomicResult((previous).toUInt(), previous == (current).toUInt().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toUInt(), previous == current.toLong())
     }
 
     /**
@@ -3076,7 +3076,7 @@ public class AtomicU32(value: UInt) {
      * ```kotlin
      */
     public fun fetchAdd(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toUInt() }
+        return update(order, Ordering.Relaxed) { previous -> previous + value }
     }
 
     /**
@@ -3098,7 +3098,7 @@ public class AtomicU32(value: UInt) {
      * ```kotlin
      */
     public fun fetchSub(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toUInt() }
+        return update(order, Ordering.Relaxed) { previous -> previous - value }
     }
 
     /**
@@ -3227,7 +3227,7 @@ public class AtomicU32(value: UInt) {
      * ```
      */
     public fun fetchMin(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toUInt())).toUInt() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -3254,7 +3254,7 @@ public class AtomicU32(value: UInt) {
      * ```
      */
     public fun fetchMax(value: UInt, order: Ordering): UInt {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toUInt())).toUInt() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -3266,7 +3266,7 @@ public fun defaultAtomicU32(): AtomicU32 = AtomicU32(0u)
 public fun fromAtomicU32(value: UInt): AtomicU32 = AtomicU32(value)
 
 public class AtomicI64(value: Long) {
-    private val cell = KotlinAtomicLong((value).toLong().toLong())
+    private val cell = KotlinAtomicLong(value)
 
     /**
      * Loads a value from the atomic integer.
@@ -3285,7 +3285,7 @@ public class AtomicI64(value: Long) {
      */
     public fun load(order: Ordering = Ordering.SeqCst): Long {
         checkAtomicLoadOrdering(order)
-        return (cell.load()).toLong()
+        return cell.load()
     }
 
     /**
@@ -3306,7 +3306,7 @@ public class AtomicI64(value: Long) {
      */
     public fun store(value: Long, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toLong().toLong())
+        cell.store(value)
     }
 
     /**
@@ -3340,7 +3340,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun intoInner(): Long {
-        return (cell.load()).toLong()
+        return cell.load()
     }
 
     /**
@@ -3393,8 +3393,8 @@ public class AtomicI64(value: Long) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toLong().toLong(), (new).toLong().toLong())
-        return AtomicResult((previous).toLong(), previous == (current).toLong().toLong())
+        val previous = cell.compareAndExchange(current, new)
+        return AtomicResult(previous, previous == current)
     }
 
     /**
@@ -3618,7 +3618,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchAdd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> previous + value }
     }
 
     /**
@@ -3640,7 +3640,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchSub(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> previous - value }
     }
 
     /**
@@ -3665,7 +3665,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchAnd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() and value.toLong()).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> previous and value }
     }
 
     /**
@@ -3690,7 +3690,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchOr(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() or value.toLong()).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> previous or value }
     }
 
     /**
@@ -3715,7 +3715,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchXor(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (previous.toLong() xor value.toLong()).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> previous xor value }
     }
 
     /**
@@ -3740,7 +3740,7 @@ public class AtomicI64(value: Long) {
      * ```kotlin
      */
     public fun fetchNand(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> ((previous.toLong() and value.toLong()).inv()).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> (previous and value).inv() }
     }
 
     /**
@@ -3769,7 +3769,7 @@ public class AtomicI64(value: Long) {
      * ```
      */
     public fun fetchMin(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toLong())).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -3796,7 +3796,7 @@ public class AtomicI64(value: Long) {
      * ```
      */
     public fun fetchMax(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toLong())).toLong() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -3808,7 +3808,7 @@ public fun defaultAtomicI64(): AtomicI64 = AtomicI64(0L)
 public fun fromAtomicI64(value: Long): AtomicI64 = AtomicI64(value)
 
 public class AtomicU64(value: ULong) {
-    private val cell = KotlinAtomicLong((value).toULong().toLong())
+    private val cell = KotlinAtomicLong(value.toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -3848,7 +3848,7 @@ public class AtomicU64(value: ULong) {
      */
     public fun store(value: ULong, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store((value).toULong().toLong())
+        cell.store(value.toLong())
     }
 
     /**
@@ -3935,8 +3935,8 @@ public class AtomicU64(value: ULong) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange((current).toULong().toLong(), (new).toULong().toLong())
-        return AtomicResult((previous).toULong(), previous == (current).toULong().toLong())
+        val previous = cell.compareAndExchange(current.toLong(), new.toLong())
+        return AtomicResult((previous).toULong(), previous == current.toLong())
     }
 
     /**
@@ -4160,7 +4160,7 @@ public class AtomicU64(value: ULong) {
      * ```kotlin
      */
     public fun fetchAdd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (previous + value).toULong() }
+        return update(order, Ordering.Relaxed) { previous -> previous + value }
     }
 
     /**
@@ -4182,7 +4182,7 @@ public class AtomicU64(value: ULong) {
      * ```kotlin
      */
     public fun fetchSub(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (previous - value).toULong() }
+        return update(order, Ordering.Relaxed) { previous -> previous - value }
     }
 
     /**
@@ -4311,7 +4311,7 @@ public class AtomicU64(value: ULong) {
      * ```
      */
     public fun fetchMin(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (minOf(previous, (value).toULong())).toULong() }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, value) }
     }
 
     /**
@@ -4338,7 +4338,7 @@ public class AtomicU64(value: ULong) {
      * ```
      */
     public fun fetchMax(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> (maxOf(previous, (value).toULong())).toULong() }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, value) }
     }
 
     public companion object {
@@ -4350,7 +4350,7 @@ public fun defaultAtomicU64(): AtomicU64 = AtomicU64(0uL)
 public fun fromAtomicU64(value: ULong): AtomicU64 = AtomicU64(value)
 
 public class AtomicIsize(value: Long) {
-    private val cell = KotlinAtomicLong(normalizeAtomicIsize((value).toLong()).toLong())
+    private val cell = KotlinAtomicLong(normalizeAtomicIsize(value))
 
     /**
      * Loads a value from the atomic integer.
@@ -4369,7 +4369,7 @@ public class AtomicIsize(value: Long) {
      */
     public fun load(order: Ordering = Ordering.SeqCst): Long {
         checkAtomicLoadOrdering(order)
-        return normalizeAtomicIsize((cell.load()).toLong())
+        return normalizeAtomicIsize(cell.load())
     }
 
     /**
@@ -4390,7 +4390,7 @@ public class AtomicIsize(value: Long) {
      */
     public fun store(value: Long, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store(normalizeAtomicIsize((value).toLong()).toLong())
+        cell.store(normalizeAtomicIsize(value))
     }
 
     /**
@@ -4424,7 +4424,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun intoInner(): Long {
-        return normalizeAtomicIsize((cell.load()).toLong())
+        return normalizeAtomicIsize(cell.load())
     }
 
     /**
@@ -4477,8 +4477,8 @@ public class AtomicIsize(value: Long) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange(normalizeAtomicIsize((current).toLong()).toLong(), normalizeAtomicIsize((new).toLong()).toLong())
-        return AtomicResult(normalizeAtomicIsize((previous).toLong()), previous == normalizeAtomicIsize((current).toLong()).toLong())
+        val previous = cell.compareAndExchange(normalizeAtomicIsize(current), normalizeAtomicIsize(new))
+        return AtomicResult(normalizeAtomicIsize(previous), previous == normalizeAtomicIsize(current))
     }
 
     /**
@@ -4702,7 +4702,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchAdd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous + value).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous + value) }
     }
 
     /**
@@ -4724,7 +4724,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchSub(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous - value).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous - value) }
     }
 
     /**
@@ -4749,7 +4749,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchAnd(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous.toLong() and value.toLong()).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous and value) }
     }
 
     /**
@@ -4774,7 +4774,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchOr(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous.toLong() or value.toLong()).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous or value) }
     }
 
     /**
@@ -4799,7 +4799,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchXor(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous.toLong() xor value.toLong()).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(previous xor value) }
     }
 
     /**
@@ -4824,7 +4824,7 @@ public class AtomicIsize(value: Long) {
      * ```kotlin
      */
     public fun fetchNand(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize(((previous.toLong() and value.toLong()).inv()).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((previous and value).inv()) }
     }
 
     /**
@@ -4853,7 +4853,7 @@ public class AtomicIsize(value: Long) {
      * ```
      */
     public fun fetchMin(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((minOf(previous, normalizeAtomicIsize((value).toLong()))).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicIsize(value)) }
     }
 
     /**
@@ -4880,7 +4880,7 @@ public class AtomicIsize(value: Long) {
      * ```
      */
     public fun fetchMax(value: Long, order: Ordering): Long {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicIsize((maxOf(previous, normalizeAtomicIsize((value).toLong()))).toLong()) }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicIsize(value)) }
     }
 
     public companion object {
@@ -4892,7 +4892,7 @@ public fun defaultAtomicIsize(): AtomicIsize = AtomicIsize(0L)
 public fun fromAtomicIsize(value: Long): AtomicIsize = AtomicIsize(value)
 
 public class AtomicUsize(value: ULong) {
-    private val cell = KotlinAtomicLong(normalizeAtomicUsize((value).toULong()).toLong())
+    private val cell = KotlinAtomicLong(normalizeAtomicUsize(value).toLong())
 
     /**
      * Loads a value from the atomic integer.
@@ -4932,7 +4932,7 @@ public class AtomicUsize(value: ULong) {
      */
     public fun store(value: ULong, order: Ordering = Ordering.SeqCst) {
         checkAtomicStoreOrdering(order)
-        cell.store(normalizeAtomicUsize((value).toULong()).toLong())
+        cell.store(normalizeAtomicUsize(value).toLong())
     }
 
     /**
@@ -5019,8 +5019,8 @@ public class AtomicUsize(value: ULong) {
         checkAtomicFailureOrdering(failure)
         // Every success ordering is valid for an RMW; Kotlin performs SeqCst.
         strongestFailureOrdering(success)
-        val previous = cell.compareAndExchange(normalizeAtomicUsize((current).toULong()).toLong(), normalizeAtomicUsize((new).toULong()).toLong())
-        return AtomicResult(normalizeAtomicUsize((previous).toULong()), previous == normalizeAtomicUsize((current).toULong()).toLong())
+        val previous = cell.compareAndExchange(normalizeAtomicUsize(current).toLong(), normalizeAtomicUsize(new).toLong())
+        return AtomicResult(normalizeAtomicUsize((previous).toULong()), previous == normalizeAtomicUsize(current).toLong())
     }
 
     /**
@@ -5244,7 +5244,7 @@ public class AtomicUsize(value: ULong) {
      * ```kotlin
      */
     public fun fetchAdd(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous + value).toULong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous + value) }
     }
 
     /**
@@ -5266,7 +5266,7 @@ public class AtomicUsize(value: ULong) {
      * ```kotlin
      */
     public fun fetchSub(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((previous - value).toULong()) }
+        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize(previous - value) }
     }
 
     /**
@@ -5395,7 +5395,7 @@ public class AtomicUsize(value: ULong) {
      * ```
      */
     public fun fetchMin(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((minOf(previous, normalizeAtomicUsize((value).toULong()))).toULong()) }
+        return update(order, Ordering.Relaxed) { previous -> minOf(previous, normalizeAtomicUsize(value)) }
     }
 
     /**
@@ -5422,7 +5422,7 @@ public class AtomicUsize(value: ULong) {
      * ```
      */
     public fun fetchMax(value: ULong, order: Ordering): ULong {
-        return update(order, Ordering.Relaxed) { previous -> normalizeAtomicUsize((maxOf(previous, normalizeAtomicUsize((value).toULong()))).toULong()) }
+        return update(order, Ordering.Relaxed) { previous -> maxOf(previous, normalizeAtomicUsize(value)) }
     }
 
     public companion object {

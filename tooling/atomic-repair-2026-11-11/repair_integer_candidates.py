@@ -32,8 +32,20 @@ for suffix,typ in [('I8','Byte'),('U8','UByte'),('I16','Short'),('U16','UShort')
     def doc(method):
         m=re.search(r'/\*\*(?:(?!/\*\*).)*?\*/\s*public fun '+name+r'(?:\.Companion)?\.'+method+r'\(',section,re.S)
         return m.group(0)[:m.group(0).rfind('public fun')].strip()+'\n' if m else ''
-    convert=lambda x: (f'normalizeAtomicIsize(({x}).toLong())' if suffix=='Isize' else f'normalizeAtomicUsize(({x}).toULong())' if suffix=='Usize' else f'({x}).to{typ}()')
-    encoded=lambda x:f'{convert(x)}.toLong()'
+    def normalize(x):
+        return f'normalizeAtomicIsize({x})' if suffix=='Isize' else f'normalizeAtomicUsize({x})' if suffix=='Usize' else x
+    def convert(x):
+        # The cell stores Long bits; only decode conversions that change type.
+        return normalize(x if typ=='Long' else f'({x}).to{typ}()')
+    def encoded(x):
+        x=normalize(x)
+        return x if typ=='Long' else f'{x}.toLong()'
+    def arithmetic(x):
+        # Kotlin promotes small integer arithmetic, but not full-width arithmetic.
+        if typ in ('Byte','Short','UByte','UShort'): x=f'({x}).to{typ}()'
+        return normalize(x)
+    def bits(x):
+        return x if typ=='Long' else f'{x}.toLong()'
     parts.append(f'public class {name}(value: {typ}) {{\n    private val cell = KotlinAtomicLong({encoded("value")})\n\n')
     def method(n,sig,body):
         d=doc(n)
@@ -59,8 +71,16 @@ for suffix,typ in [('I8','Byte'),('U8','UByte'),('I16','Short'),('U16','UShort')
     }}''')
     method('fetchUpdate',f'fetchUpdate(setOrder: Ordering, fetchOrder: Ordering, f: ({typ}) -> {typ}?): AtomicResult<{typ}>','    return tryUpdate(setOrder, fetchOrder, f)')
     method('update',f'update(setOrder: Ordering, fetchOrder: Ordering, f: ({typ}) -> {typ}): {typ}','    return tryUpdate(setOrder, fetchOrder, f).value')
-    exprs={'Add':'previous + value','Sub':'previous - value','And':'previous.toLong() and value.toLong()','Or':'previous.toLong() or value.toLong()','Xor':'previous.toLong() xor value.toLong()','Nand':'(previous.toLong() and value.toLong()).inv()','Min':f'minOf(previous, {convert("value")})','Max':f'maxOf(previous, {convert("value")})'}
-    for op,expr in exprs.items():
-        method('fetch'+op,f'fetch{op}(value: {typ}, order: Ordering): {typ}',f'    return update(order, Ordering.Relaxed) {{ previous -> {convert(expr)} }}')
+    for op in ['Add','Sub','And','Or','Xor','Nand','Min','Max']:
+        if op in ('Add','Sub'):
+            expr=arithmetic('previous '+('+' if op=='Add' else '-')+' value')
+        elif op in ('Min','Max'):
+            expr=f'{op.lower()}Of(previous, {normalize("value")})'
+        else:
+            token={'And':'and','Or':'or','Xor':'xor','Nand':'and'}[op]
+            expr=f'{bits("previous")} {token} {bits("value")}'
+            if op=='Nand': expr=f'({expr}).inv()'
+            expr=convert(expr)
+        method('fetch'+op,f'fetch{op}(value: {typ}, order: Ordering): {typ}',f'    return update(order, Ordering.Relaxed) {{ previous -> {expr} }}')
     parts.append(f'    public companion object {{\n        public fun new(value: {typ}): {name} = {name}(value)\n    }}\n}}\n\npublic fun default{name}(): {name} = {name}({"0u" if typ.startswith("U") else "0"}{"L" if typ in ("Long","ULong") else ""})\npublic fun from{name}(value: {typ}): {name} = {name}(value)\n\n')
 out.write_text(''.join(parts).rstrip()+'\n')
