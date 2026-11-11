@@ -95,3 +95,10 @@ direct-translation/
 **/.build/
 !**/native/node-*/package-lock.json
 !**/src/js/node-*/**/package-lock.json
+maven.properties
+.env*
+*.pem
+*.key
+*.p12
+*.keystore
+credentials*.json
