@@ -6,4 +6,3 @@ public data class AtomicResult<T>(val value: T, val success: Boolean) {
     public fun ok(): T? = if (success) value else null
     public fun err(): T? = if (!success) value else null
 }
-

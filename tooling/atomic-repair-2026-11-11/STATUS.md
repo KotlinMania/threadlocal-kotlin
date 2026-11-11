@@ -11,8 +11,7 @@ version 0.1.0 (proc-macro2-kotlin 0.1.8, syn-kotlin 0.5.0).
 The complete generated candidate and generated test candidate are retained here.
 Source: `tmp/rust_core/sync/atomic.rs`, SHA-256
 `cec944d1305f81be719caf639e8dce2f8aaba9a3d7751cb48f2bbf22096e4d2e`.
-Tests copied without edits from `../rust_lang/library/coretests/tests/atomic.rs`
-to `tmp/rust_core/atomic_tests.rs`, SHA-256
+Tests read from `../rust_lang/library/coretests/tests/atomic.rs`, SHA-256
 `f75866407e255ff72179d851218e41c9948eb8e8f87af3a66f4b140a1a731cfe`.
 These local Rust snapshots differ in age: the test snapshot includes newer
 volatile raw-pointer APIs absent from the older atomic.rs snapshot.
@@ -21,7 +20,7 @@ Commands used:
 
 ```
 ../rust-kotlin/build/bin/macosArm64/releaseExecutable/rust-kotlin.kexe translate --package io.github.kotlinmania.threadlocal.atomics --source-root . --test-output tooling/atomic-repair-2026-11-11/tests tmp/rust_core/sync/atomic.rs tooling/atomic-repair-2026-11-11/AtomicGenerated.kt
-../rust-kotlin/build/bin/macosArm64/releaseExecutable/rust-kotlin.kexe translate --package io.github.kotlinmania.threadlocal.atomics --port-lint tests --source-root . --test-output tooling/atomic-repair-2026-11-11/tests tmp/rust_core/atomic_tests.rs tooling/atomic-repair-2026-11-11/AtomicTestsGenerated.kt
+../rust-kotlin/build/bin/macosArm64/releaseExecutable/rust-kotlin.kexe translate --package io.github.kotlinmania.threadlocal.atomics --port-lint tests --source-root . --test-output tooling/atomic-repair-2026-11-11/tests ../rust_lang/library/coretests/tests/atomic.rs tooling/atomic-repair-2026-11-11/AtomicTestsGenerated.kt
 ```
 
 Generated declarations/comments were extracted and repaired into the owning
@@ -103,3 +102,11 @@ They are not reported as passing, replaced with simulations, or silently ignored
 4. All target compile/link/test gates, JNI packaging, Android JNI, Cinterop,
    Swift Export, and test execution remain unrun. `git diff --check` passes.
    The repaired value surface is source advance, not a full dependency pass.
+
+## Source-copy correction
+
+The temporary test-source copy was byte-verified against the actual Rust
+upstream and removed. The pre-existing `tmp/rust_core/sync/atomic.rs` source
+was untracked again without deleting or modifying it. No extra Rust source
+snapshots are part of this repair. Generated translation products and repaired
+active source remain; there are no additional source-copy directories.

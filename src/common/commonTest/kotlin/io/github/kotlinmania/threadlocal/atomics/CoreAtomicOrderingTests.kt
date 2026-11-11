@@ -1,4 +1,4 @@
-// port-lint: tests tmp/rust_core/atomic_tests.rs
+// port-lint: tests ../rust_lang/library/coretests/tests/atomic.rs
 package io.github.kotlinmania.threadlocal.atomics
 
 import io.github.kotlinmania.threadlocal.atomics.Ordering.*
@@ -211,4 +211,3 @@ public fun atomicUmin() {
     check(atomicUminCell.fetchMin((0).toUByte(), SeqCst) == (1).toUByte())
     check(atomicUminCell.load(Relaxed) == (0).toUByte())
 }
-
