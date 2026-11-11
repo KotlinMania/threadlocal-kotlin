@@ -4,6 +4,7 @@ package io.github.kotlinmania.threadlocal.atomics
 import io.github.kotlinmania.threadlocal.atomics.Ordering.SeqCst
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 // Direct repairs of rust-kotlin's translated Rust coretests, not replacement
 // simulations. Rust's should_panic attributes require explicit Kotlin asserts.
@@ -18,38 +19,42 @@ public fun bool() {
 
 @Test
 public fun storeIllegalRtStoreAcquireOrdering() {
-    assertFailsWith<IllegalStateException> {
+    val failure = assertFailsWith<IllegalStateException> {
         val a = AtomicBool.new(false)
         val ord = Ordering.Acquire
         a.store(true, ord)
     }
+    assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire store"))
 }
 
 @Test
 public fun storeIllegalRtStoreAcqRelOrdering() {
-    assertFailsWith<IllegalStateException> {
+    val failure = assertFailsWith<IllegalStateException> {
         val a = AtomicBool.new(false)
         val ord = Ordering.AcqRel
         a.store(true, ord)
     }
+    assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release store"))
 }
 
 @Test
 public fun storeIllegalRtLoadReleaseOrdering() {
-    assertFailsWith<IllegalStateException> {
+    val failure = assertFailsWith<IllegalStateException> {
         val a = AtomicBool.new(false)
         val ord = Ordering.Release
         a.load(ord)
     }
+    assertTrue(failure.message.orEmpty().contains("there is no such thing as a release load"))
 }
 
 @Test
 public fun storeIllegalRtLoadAcqRelOrdering() {
-    assertFailsWith<IllegalStateException> {
+    val failure = assertFailsWith<IllegalStateException> {
         val a = AtomicBool.new(false)
         val ord = Ordering.AcqRel
         a.load(ord)
     }
+    assertTrue(failure.message.orEmpty().contains("there is no such thing as an acquire-release load"))
 }
 
 @Test
