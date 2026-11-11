@@ -15,7 +15,12 @@
  * Each cell is caller-allocated memory of exactly
  * sizeof(volatile km_atomic_<t>_t) bytes; km_atomic_<t>_size reports that size and
  * km_atomic_<t>_init establishes the initial value. Allocation and release
- * are the caller's, through the workspace libc port.
+ * are the caller's, through the workspace libc port. Alternatively, alloc(initial)
+ * creates an initialized, correctly aligned owned C atomic object. It returns
+ * NULL on allocation failure. Only that allocation's owner may call the matching
+ * free(cell), after all borrowed views and concurrent accesses have ended.
+ * free(NULL) is valid. Never free caller-supplied storage with this API.
+ * 128-bit callers without a native __int128 ABI use alloc_bits(initial).
  *
  * The order parameters take the km_memory_order constants, whose values are
  * the C11 memory_order values. Accesses use volatile atomic lvalues: this
@@ -47,6 +52,8 @@ void km_atomic_spin_loop(void);
 
 #define KM_ATOMIC_CORE_DECLS(suffix, ctype)                                        \
     typedef struct { _Atomic ctype v; } km_atomic_##suffix##_t;                    \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc(ctype initial);             \
+    void km_atomic_##suffix##_free(km_atomic_##suffix##_t* cell);                  \
     size_t km_atomic_##suffix##_align(void);                                       \
     size_t km_atomic_##suffix##_size(void);                                        \
     void km_atomic_##suffix##_init(volatile km_atomic_##suffix##_t* cell,          \
@@ -112,6 +119,7 @@ KM_ATOMIC_ARITH_DECL(u128, umax, km_u128_value_t)
 KM_ATOMIC_ARITH_DECL(u128, umin, km_u128_value_t)
 
 #define KM_ATOMIC_128_BITS_CORE_DECLS(suffix)                                  \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc_bits(km_atomic_128_bits_t value); \
     void km_atomic_##suffix##_init_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value); \
     km_atomic_128_bits_t km_atomic_##suffix##_load_bits(const volatile km_atomic_##suffix##_t* cell, int order); \
     void km_atomic_##suffix##_store_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value, int order); \

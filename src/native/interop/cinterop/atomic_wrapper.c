@@ -1,4 +1,5 @@
 #include "atomic_wrapper.h"
+#include <stdlib.h>
 
 int km_failure_order(int order) {
     switch ((km_memory_order)order) {
@@ -65,7 +66,37 @@ void km_atomic_signal_fence(int order) {
         prev = witnessed;                                                          \
     }
 
+/* Own the base allocation separately from its aligned atomic object. This also
+ * covers 16-byte atomics on Apple ARM64, where max_align_t is only 8 bytes.
+ * The prefix is private allocation metadata, outside the atomic's byte layout.
+ * Borrowed views must not outlive the owner and must never be passed to free. */
+static void* km_atomic_allocate_storage(size_t size, size_t alignment) {
+    if (alignment < _Alignof(void*)) alignment = _Alignof(void*);
+    size_t overhead = sizeof(void*) + alignment - 1;
+    if (size > SIZE_MAX - overhead) return NULL;
+    void* base = malloc(size + overhead);
+    if (base == NULL) return NULL;
+    uintptr_t start = (uintptr_t)base + sizeof(void*);
+    uintptr_t address = (start + alignment - 1) & ~(uintptr_t)(alignment - 1);
+    void* cell = (void*)address;
+    ((void**)cell)[-1] = base;
+    return cell;
+}
+
+static void km_atomic_release_storage(void* cell) {
+    if (cell != NULL) free(((void**)cell)[-1]);
+}
+
 #define KM_ATOMIC_CORE_OPS(suffix, ctype)                                          \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc(ctype initial) {             \
+        km_atomic_##suffix##_t* cell = km_atomic_allocate_storage(                  \
+            sizeof(*cell), _Alignof(km_atomic_##suffix##_t));                      \
+        if (cell != NULL) atomic_init(&cell->v, initial);                           \
+        return cell;                                                              \
+    }                                                                             \
+    void km_atomic_##suffix##_free(km_atomic_##suffix##_t* cell) {                  \
+        km_atomic_release_storage(cell);                                                               \
+    }                                                                             \
     size_t km_atomic_##suffix##_align(void) {                                      \
         return _Alignof(km_atomic_##suffix##_t);                                   \
     }                                                                              \
@@ -194,6 +225,9 @@ static km_atomic_128_bits_t km_atomic_128_split(km_u128_value_t value) {
     return bits;
 }
 #define KM_ATOMIC_128_BITS_CORE_OPS(suffix, ctype)                             \
+    km_atomic_##suffix##_t* km_atomic_##suffix##_alloc_bits(km_atomic_128_bits_t value) { \
+        return km_atomic_##suffix##_alloc((ctype)km_atomic_128_join(value));    \
+    }                                                                         \
     void km_atomic_##suffix##_init_bits(volatile km_atomic_##suffix##_t* cell, km_atomic_128_bits_t value) { \
         km_atomic_##suffix##_init(cell, (ctype)km_atomic_128_join(value));      \
     }                                                                         \

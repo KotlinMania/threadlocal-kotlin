@@ -3,9 +3,14 @@ package io.github.kotlinmania.threadlocal.atomics
 /** Raw shared-memory C11 operations. Addresses must be valid, aligned, live
  * atomic storage, and ordering arguments must be validated by the caller.
  * Unsigned values use the same-width signed JVM bit carrier. CAS returns
- * [previousBits, storedFlag], preserving weak-CAS spurious failures. */
+ * [previousBits, storedFlag], preserving weak-CAS spurious failures.
+ * Alloc returns a real, initialized, aligned C atomic object (0 on failure).
+ * Only its owner may call Free, after all borrowed views/concurrent accesses
+ * have ended. Free must never receive an externally allocated address. */
 internal object AtomicMemoryJni {
     init { AtomicNativeLibrary.load() }
+    @JvmStatic external fun i8Alloc(value: Byte): Long
+    @JvmStatic external fun i8Free(address: Long)
     @JvmStatic external fun i8Size(): Long
     @JvmStatic external fun i8Align(): Long
     @JvmStatic external fun i8Init(address: Long, value: Byte)
@@ -21,6 +26,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun i8FetchNand(address: Long, value: Byte, order: Int): Byte
     @JvmStatic external fun i8FetchMax(address: Long, value: Byte, order: Int): Byte
     @JvmStatic external fun i8FetchMin(address: Long, value: Byte, order: Int): Byte
+    @JvmStatic external fun u8Alloc(value: Byte): Long
+    @JvmStatic external fun u8Free(address: Long)
     @JvmStatic external fun u8Size(): Long
     @JvmStatic external fun u8Align(): Long
     @JvmStatic external fun u8Init(address: Long, value: Byte)
@@ -36,6 +43,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun u8FetchNand(address: Long, value: Byte, order: Int): Byte
     @JvmStatic external fun u8FetchMax(address: Long, value: Byte, order: Int): Byte
     @JvmStatic external fun u8FetchMin(address: Long, value: Byte, order: Int): Byte
+    @JvmStatic external fun i16Alloc(value: Short): Long
+    @JvmStatic external fun i16Free(address: Long)
     @JvmStatic external fun i16Size(): Long
     @JvmStatic external fun i16Align(): Long
     @JvmStatic external fun i16Init(address: Long, value: Short)
@@ -51,6 +60,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun i16FetchNand(address: Long, value: Short, order: Int): Short
     @JvmStatic external fun i16FetchMax(address: Long, value: Short, order: Int): Short
     @JvmStatic external fun i16FetchMin(address: Long, value: Short, order: Int): Short
+    @JvmStatic external fun u16Alloc(value: Short): Long
+    @JvmStatic external fun u16Free(address: Long)
     @JvmStatic external fun u16Size(): Long
     @JvmStatic external fun u16Align(): Long
     @JvmStatic external fun u16Init(address: Long, value: Short)
@@ -66,6 +77,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun u16FetchNand(address: Long, value: Short, order: Int): Short
     @JvmStatic external fun u16FetchMax(address: Long, value: Short, order: Int): Short
     @JvmStatic external fun u16FetchMin(address: Long, value: Short, order: Int): Short
+    @JvmStatic external fun i32Alloc(value: Int): Long
+    @JvmStatic external fun i32Free(address: Long)
     @JvmStatic external fun i32Size(): Long
     @JvmStatic external fun i32Align(): Long
     @JvmStatic external fun i32Init(address: Long, value: Int)
@@ -81,6 +94,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun i32FetchNand(address: Long, value: Int, order: Int): Int
     @JvmStatic external fun i32FetchMax(address: Long, value: Int, order: Int): Int
     @JvmStatic external fun i32FetchMin(address: Long, value: Int, order: Int): Int
+    @JvmStatic external fun u32Alloc(value: Int): Long
+    @JvmStatic external fun u32Free(address: Long)
     @JvmStatic external fun u32Size(): Long
     @JvmStatic external fun u32Align(): Long
     @JvmStatic external fun u32Init(address: Long, value: Int)
@@ -96,6 +111,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun u32FetchNand(address: Long, value: Int, order: Int): Int
     @JvmStatic external fun u32FetchMax(address: Long, value: Int, order: Int): Int
     @JvmStatic external fun u32FetchMin(address: Long, value: Int, order: Int): Int
+    @JvmStatic external fun i64Alloc(value: Long): Long
+    @JvmStatic external fun i64Free(address: Long)
     @JvmStatic external fun i64Size(): Long
     @JvmStatic external fun i64Align(): Long
     @JvmStatic external fun i64Init(address: Long, value: Long)
@@ -111,6 +128,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun i64FetchNand(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun i64FetchMax(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun i64FetchMin(address: Long, value: Long, order: Int): Long
+    @JvmStatic external fun u64Alloc(value: Long): Long
+    @JvmStatic external fun u64Free(address: Long)
     @JvmStatic external fun u64Size(): Long
     @JvmStatic external fun u64Align(): Long
     @JvmStatic external fun u64Init(address: Long, value: Long)
@@ -126,6 +145,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun u64FetchNand(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun u64FetchMax(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun u64FetchMin(address: Long, value: Long, order: Int): Long
+    @JvmStatic external fun isizeAlloc(value: Long): Long
+    @JvmStatic external fun isizeFree(address: Long)
     @JvmStatic external fun isizeSize(): Long
     @JvmStatic external fun isizeAlign(): Long
     @JvmStatic external fun isizeInit(address: Long, value: Long)
@@ -141,6 +162,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun isizeFetchNand(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun isizeFetchMax(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun isizeFetchMin(address: Long, value: Long, order: Int): Long
+    @JvmStatic external fun usizeAlloc(value: Long): Long
+    @JvmStatic external fun usizeFree(address: Long)
     @JvmStatic external fun usizeSize(): Long
     @JvmStatic external fun usizeAlign(): Long
     @JvmStatic external fun usizeInit(address: Long, value: Long)
@@ -156,6 +179,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun usizeFetchNand(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun usizeFetchMax(address: Long, value: Long, order: Int): Long
     @JvmStatic external fun usizeFetchMin(address: Long, value: Long, order: Int): Long
+    @JvmStatic external fun boolAlloc(value: Boolean): Long
+    @JvmStatic external fun boolFree(address: Long)
     @JvmStatic external fun boolSize(): Long
     @JvmStatic external fun boolAlign(): Long
     @JvmStatic external fun boolInit(address: Long, value: Boolean)
@@ -167,6 +192,8 @@ internal object AtomicMemoryJni {
     @JvmStatic external fun boolFetchOr(address: Long, value: Boolean, order: Int): Boolean
     @JvmStatic external fun boolFetchXor(address: Long, value: Boolean, order: Int): Boolean
     @JvmStatic external fun boolFetchNand(address: Long, value: Boolean, order: Int): Boolean
+    @JvmStatic external fun ptrAlloc(value: Long): Long
+    @JvmStatic external fun ptrFree(address: Long)
     @JvmStatic external fun ptrSize(): Long
     @JvmStatic external fun ptrAlign(): Long
     @JvmStatic external fun ptrInit(address: Long, value: Long)

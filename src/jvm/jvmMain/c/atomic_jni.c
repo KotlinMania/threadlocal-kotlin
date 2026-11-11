@@ -34,7 +34,20 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
 #define KM_JNI_CELL(suffix, address) \
     ((volatile km_atomic_##suffix##_t*)(uintptr_t)(address))
 
+/* Paste the suffix here, before stdbool can expand bool to _Bool. */
 #define KM_JNI_MEMORY(suffix, ctype, jtype)                                    \
+    JNIEXPORT jlong JNICALL                                                   \
+    Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Alloc( \
+        JNIEnv* env, jclass clazz, jtype value) {                              \
+        (void)env; (void)clazz;                                                \
+        return (jlong)(uintptr_t)km_atomic_##suffix##_alloc((ctype)value);       \
+    }                                                                         \
+    JNIEXPORT void JNICALL                                                    \
+    Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Free( \
+        JNIEnv* env, jclass clazz, jlong address) {                            \
+        (void)env; (void)clazz;                                                \
+        km_atomic_##suffix##_free((km_atomic_##suffix##_t*)(uintptr_t)address); \
+    }                                                                         \
     JNIEXPORT jlong JNICALL                                                   \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Size( \
         JNIEnv* env, jclass clazz) {                                           \
@@ -49,25 +62,25 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Init( \
         JNIEnv* env, jclass clazz, jlong address, jtype value) {                 \
         (void)env; (void)clazz;                                                \
-        km_atomic_##suffix##_init(KM_JNI_CELL(suffix, address), (ctype)value);  \
+        km_atomic_##suffix##_init(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)value);  \
     }                                                                         \
     JNIEXPORT jtype JNICALL                                                   \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Load( \
         JNIEnv* env, jclass clazz, jlong address, jint order) {                 \
         (void)env; (void)clazz;                                                \
-        return (jtype)km_atomic_##suffix##_load(KM_JNI_CELL(suffix, address), order); \
+        return (jtype)km_atomic_##suffix##_load(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), order); \
     }                                                                         \
     JNIEXPORT void JNICALL                                                    \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Store( \
         JNIEnv* env, jclass clazz, jlong address, jtype value, jint order) {     \
         (void)env; (void)clazz;                                                \
-        km_atomic_##suffix##_store(KM_JNI_CELL(suffix, address), (ctype)value, order); \
+        km_atomic_##suffix##_store(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)value, order); \
     }                                                                         \
     JNIEXPORT jtype JNICALL                                                   \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Swap( \
         JNIEnv* env, jclass clazz, jlong address, jtype value, jint order) {     \
         (void)env; (void)clazz;                                                \
-        return (jtype)km_atomic_##suffix##_swap(KM_JNI_CELL(suffix, address), (ctype)value, order); \
+        return (jtype)km_atomic_##suffix##_swap(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)value, order); \
     }                                                                         \
     JNIEXPORT jlongArray JNICALL                                              \
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##CompareExchange( \
@@ -76,8 +89,8 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
         (void)clazz;                                                          \
         ctype previous;                                                       \
         bool stored = weak                                                    \
-            ? km_atomic_##suffix##_compare_exchange_weak(KM_JNI_CELL(suffix, address), (ctype)expected, (ctype)desired, success, failure, &previous) \
-            : km_atomic_##suffix##_compare_exchange(KM_JNI_CELL(suffix, address), (ctype)expected, (ctype)desired, success, failure, &previous); \
+            ? km_atomic_##suffix##_compare_exchange_weak(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)expected, (ctype)desired, success, failure, &previous) \
+            : km_atomic_##suffix##_compare_exchange(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)expected, (ctype)desired, success, failure, &previous); \
         jlong values[2] = { (jlong)previous, stored ? 1 : 0 };                   \
         jlongArray result = (*env)->NewLongArray(env, 2);                       \
         if (result != NULL) (*env)->SetLongArrayRegion(env, result, 0, 2, values); \
@@ -89,7 +102,7 @@ Java_io_github_kotlinmania_threadlocal_atomics_AtomicFenceJni_spinLoop(
     Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_##suffix##Fetch##name( \
         JNIEnv* env, jclass clazz, jlong address, jtype value, jint order) {     \
         (void)env; (void)clazz;                                                \
-        return (jtype)km_atomic_##suffix##_fetch_##op(KM_JNI_CELL(suffix, address), (ctype)value, order); \
+        return (jtype)km_atomic_##suffix##_fetch_##op(((volatile km_atomic_##suffix##_t*)(uintptr_t)(address)), (ctype)value, order); \
     }
 
 #define KM_JNI_INTEGER(suffix, ctype, jtype, maxop, minop)                     \
@@ -190,3 +203,16 @@ KM_JNI_PTR_FETCH(xor, Xor)
     }
 KM_JNI_PTR_ELEMENT_FETCH(add, PtrAdd)
 KM_JNI_PTR_ELEMENT_FETCH(sub, PtrSub)
+
+JNIEXPORT jlong JNICALL
+Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrAlloc(
+    JNIEnv* env, jclass clazz, jlong value) {
+    (void)env; (void)clazz;
+    return (jlong)(uintptr_t)km_atomic_ptr_alloc((void*)(uintptr_t)value);
+}
+JNIEXPORT void JNICALL
+Java_io_github_kotlinmania_threadlocal_atomics_AtomicMemoryJni_ptrFree(
+    JNIEnv* env, jclass clazz, jlong address) {
+    (void)env; (void)clazz;
+    km_atomic_ptr_free((km_atomic_ptr_t*)(uintptr_t)address);
+}
