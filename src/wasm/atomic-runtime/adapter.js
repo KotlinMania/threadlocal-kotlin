@@ -1,6 +1,6 @@
 /* Browser adapter over real C11 operations and allocation in Wasm linear memory. */
-(function(encoded) {
-    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+(function(moduleBase64) {
+    const bytes = Uint8Array.from(atob(moduleBase64), c => c.charCodeAt(0));
     const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), {});
     const e = instance.exports;
     const api = { memory: e.memory, ptrSize: () => BigInt(4) };
