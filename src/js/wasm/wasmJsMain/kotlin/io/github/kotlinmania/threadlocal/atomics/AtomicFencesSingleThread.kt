@@ -1,4 +1,7 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 // port-lint: source tmp/rust_core/sync/atomic.rs
+
 package io.github.kotlinmania.threadlocal.atomics
 
 private fun nativeFence(order: Int, compilerOnly: Boolean): Unit = js("{ var a = globalThis.__kotlinmaniaAtomic; if (compilerOnly) a.signalFence(order); else a.threadFence(order); }")
