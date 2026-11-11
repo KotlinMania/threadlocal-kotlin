@@ -85,40 +85,19 @@ uint64_t km_wasm_compare(int kind, uintptr_t address, uint64_t expected, uint64_
         default: abort();
     }
 }
-/* Wasm has no CAS16 instruction. This portable ABI explicitly uses a C11
- * shared-memory lock for 128-bit atomicity; it does not claim lock-freedom. */
-static atomic_flag wide_lock = ATOMIC_FLAG_INIT;
+/* The canonical C ABI chooses native CAS16 or its explicit C11 lock-backed path. */
 uintptr_t km_wasm_wide_action(uintptr_t address, int operation, int is_signed,
     uint64_t low, uint64_t high, uint64_t expected_low, uint64_t expected_high) {
     uint64_t* result = malloc(3 * sizeof(uint64_t));
     if (!result) return 0;
-    while (atomic_flag_test_and_set_explicit(&wide_lock, memory_order_seq_cst)) {}
-    uint64_t* cell = (uint64_t*)address;
-    uint64_t old_low = cell[0], old_high = cell[1];
-    uint64_t next_low = low, next_high = high;
-    bool update = true;
-    switch (operation) {
-        case 0: update = false; break;
-        case 1: break;
-        case 2: update = old_low == expected_low && old_high == expected_high; break;
-        case 3: next_low = old_low + low; next_high = old_high + high + (next_low < old_low); break;
-        case 4: next_low = old_low - low; next_high = old_high - high - (old_low < low); break;
-        case 5: next_low = old_low & low; next_high = old_high & high; break;
-        case 6: next_low = old_low | low; next_high = old_high | high; break;
-        case 7: next_low = old_low ^ low; next_high = old_high ^ high; break;
-        case 8: next_low = ~(old_low & low); next_high = ~(old_high & high); break;
-        case 9: case 10: {
-            int compare = old_high == high ? (old_low > low) - (old_low < low) :
-                is_signed ? ((int64_t)old_high > (int64_t)high) - ((int64_t)old_high < (int64_t)high) :
-                (old_high > high) - (old_high < high);
-            update = operation == 9 ? compare < 0 : compare > 0;
-            break;
-        }
-        default: abort();
-    }
-    if (update) { cell[0] = next_low; cell[1] = next_high; }
-    result[0] = old_low; result[1] = old_high; result[2] = update;
-    atomic_flag_clear_explicit(&wide_lock, memory_order_seq_cst);
+    km_atomic_128_bits_t value = { low, high }, expected = { expected_low, expected_high }, previous = { 0, 0 };
+    bool stored = false;
+    if (operation == 0) previous = km_atomic_wide_load(is_signed, (void*)address);
+    else if (operation == 1) { km_atomic_wide_store(is_signed, (void*)address, value); stored = true; }
+    else if (operation == 2) stored = km_atomic_wide_compare_exchange(is_signed, (void*)address, expected, value, &previous);
+    else if (operation >= 3 && operation <= 10) { previous = km_atomic_wide_fetch(is_signed, (void*)address, operation - 3, value); stored = true; }
+    else abort();
+    result[0] = previous.low; result[1] = previous.high; result[2] = stored;
     return (uintptr_t)result;
 }
 uint64_t km_wasm_result_word(uintptr_t pointer, int index) { return ((uint64_t*)pointer)[index]; }

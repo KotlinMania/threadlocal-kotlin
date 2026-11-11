@@ -41,6 +41,7 @@
             api[name + 'Fetch' + operation] = (address, value) => act(address, index + 3, value, BigInt(0))[0];
         });
     }
+    api.native128LockFree = () => e.km_atomic_has_128() !== 0;
     api.threadFence = order => e.km_atomic_thread_fence(order);
     api.signalFence = order => e.km_atomic_signal_fence(order);
     api.spinLoop = () => e.km_atomic_spin_loop();

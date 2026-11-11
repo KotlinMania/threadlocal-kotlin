@@ -20,7 +20,7 @@ public class AtomicPtr<T> internal constructor(
     public override fun close() {
         cell.close()
     }
-    public fun asPtr(): CPointer<CPointer<T>?> = CPointer(checkNotNull(cell.cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.pointer())
+    public fun asPtr(): CPointer<CPointer<T>?> = CPointer(cell.cell.address, AtomicLayouts.pointer())
     public fun getMut(): AtomicMutablePointer<T> = AtomicMutablePointer({ load(Ordering.Relaxed) }, { store(it, Ordering.Relaxed) }, cell.cell)
     public fun fetchPtrAdd(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteAdd(value * elementSize, order)
     public fun fetchPtrSub(value: ULong, elementSize: ULong, order: Ordering): CPointer<T>? = fetchByteSub(value * elementSize, order)

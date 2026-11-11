@@ -78,7 +78,7 @@ public final class VerificationSupport {
             objects.add(object.getAbsolutePath());
         }
         List<String> command = new ArrayList<>(List.of(lld, "-flavor", "wasm", "--no-entry", "--export-memory", "--shared-memory", "--max-memory=2147483648", "--initial-memory=131072"));
-        for (String name : List.of("km_wasm_allocate", "km_wasm_load", "km_wasm_store", "km_wasm_release", "km_wasm_compare", "km_wasm_size", "km_wasm_align", "km_wasm_wide_action", "km_wasm_result_word", "km_wasm_result_free", "km_raw16_alloc", "km_raw16_free", "km_atomic_thread_fence", "km_atomic_signal_fence", "km_atomic_spin_loop")) command.add("--export=" + name);
+        for (String name : List.of("km_wasm_allocate", "km_wasm_load", "km_wasm_store", "km_wasm_release", "km_wasm_compare", "km_atomic_has_128", "km_wasm_size", "km_wasm_align", "km_wasm_wide_action", "km_wasm_result_word", "km_wasm_result_free", "km_raw16_alloc", "km_raw16_free", "km_atomic_thread_fence", "km_atomic_signal_fence", "km_atomic_spin_loop")) command.add("--export=" + name);
         command.addAll(objects);
         File wasm = new File(directory, "atomic-runtime.wasm");
         command.addAll(List.of("-o", wasm.getAbsolutePath()));

@@ -87,7 +87,6 @@ static napi_value threadFence(napi_env env, napi_callback_info info) { ARGS(1); 
 static napi_value signalFence(napi_env env, napi_callback_info info) { ARGS(1); ORDER(0, order, 4); km_atomic_signal_fence(order); RETURN_VOID(); }
 static napi_value spinLoop(napi_env env, napi_callback_info info) { (void)info; km_atomic_spin_loop(); RETURN_VOID(); }
 
-#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
 /* 128-bit values use two explicit 64-bit words, preserving all BigInt bits. */
 static napi_status read128(napi_env env, napi_value value, km_atomic_128_bits_t* bits) {
     int sign; size_t count = 2; uint64_t words[2] = {0, 0};
@@ -103,25 +102,42 @@ static napi_status write128(napi_env env, km_atomic_128_bits_t bits, napi_value*
 }
 #define VALUE128(index, name) km_atomic_128_bits_t name; CHECK(read128(env, args[index], &name));
 #define RETURN128(expression) napi_value result; CHECK(write128(env, expression, &result)); return result;
-#define CORE128(suffix) \
-static napi_value suffix##Alloc(napi_env env, napi_callback_info info) { ARGS(1); VALUE128(0, value); km_atomic_##suffix##_t* cell = km_atomic_##suffix##_alloc_bits(value); if (!cell) { napi_throw_error(env, NULL, "Atomic allocation failed"); return NULL; } RETURN_BITS((uintptr_t)cell); } \
-static napi_value suffix##Free(napi_env env, napi_callback_info info) { ARGS(1); BITS(0, address); if (!address_exact || (address && address % km_atomic_##suffix##_align())) { napi_throw_range_error(env, NULL, "Invalid owned atomic address"); return NULL; } km_atomic_##suffix##_free((km_atomic_##suffix##_t*)(uintptr_t)address); RETURN_VOID(); } \
-static napi_value suffix##Size(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_##suffix##_size()); } \
-static napi_value suffix##Align(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_##suffix##_align()); } \
-static napi_value suffix##Init(napi_env env, napi_callback_info info) { ARGS(2); CELL(suffix); VALUE128(1, value); km_atomic_##suffix##_init_bits(cell, value); RETURN_VOID(); } \
-static napi_value suffix##Load(napi_env env, napi_callback_info info) { ARGS(2); CELL(suffix); ORDER(1, order, 1); RETURN128(km_atomic_##suffix##_load_bits(cell, order)); } \
-static napi_value suffix##Store(napi_env env, napi_callback_info info) { ARGS(3); CELL(suffix); VALUE128(1, value); ORDER(2, order, 2); km_atomic_##suffix##_store_bits(cell, value, order); RETURN_VOID(); } \
-static napi_value suffix##Swap(napi_env env, napi_callback_info info) { ARGS(3); CELL(suffix); VALUE128(1, value); ORDER(2, order, 0); RETURN128(km_atomic_##suffix##_swap_bits(cell, value, order)); } \
-static napi_value suffix##CompareExchange(napi_env env, napi_callback_info info) { ARGS(6); CELL(suffix); VALUE128(1, expected); VALUE128(2, desired); ORDER(3, success, 0); ORDER(4, failure, 3); bool weak; CHECK(napi_get_value_bool(env, args[5], &weak)); km_atomic_128_bits_t previous; bool stored = weak ? km_atomic_##suffix##_compare_exchange_weak_bits(cell, expected, desired, success, failure, &previous) : km_atomic_##suffix##_compare_exchange_bits(cell, expected, desired, success, failure, &previous); napi_value result, value, ok; CHECK(napi_create_array_with_length(env, 2, &result)); CHECK(write128(env, previous, &value)); CHECK(napi_get_boolean(env, stored, &ok)); CHECK(napi_set_element(env, result, 0, value)); CHECK(napi_set_element(env, result, 1, ok)); return result; }
-#define FETCH128(suffix, op, name) \
-static napi_value suffix##Fetch##name(napi_env env, napi_callback_info info) { ARGS(3); CELL(suffix); VALUE128(1, value); ORDER(2, order, 0); RETURN128(km_atomic_##suffix##_fetch_##op##_bits(cell, value, order)); }
-#define INTEGER128(suffix, maxop, minop) \
-CORE128(suffix) FETCH128(suffix, add, Add) FETCH128(suffix, sub, Sub) \
-FETCH128(suffix, and, And) FETCH128(suffix, or, Or) FETCH128(suffix, xor, Xor) FETCH128(suffix, nand, Nand) \
-FETCH128(suffix, maxop, Max) FETCH128(suffix, minop, Min)
-INTEGER128(i128, max, min)
-INTEGER128(u128, umax, umin)
-#endif
+#define WIDE_CELL() BITS(0, address); if (!address_exact || !address || address % km_atomic_wide_align()) { napi_throw_range_error(env, NULL, "Invalid atomic address"); return NULL; } void* cell = (void*)(uintptr_t)address;
+static napi_value native128LockFree(napi_env env, napi_callback_info info) { (void)info; napi_value value; CHECK(napi_get_boolean(env, km_atomic_has_128() != 0, &value)); return value; }
+static napi_value i128Alloc(napi_env env, napi_callback_info info) { ARGS(1); VALUE128(0, value); void* cell = km_atomic_wide_alloc(1, value); if (!cell) { napi_throw_error(env, NULL, "Atomic allocation failed"); return NULL; } RETURN_BITS((uintptr_t)cell); }
+static napi_value i128Free(napi_env env, napi_callback_info info) { ARGS(1); BITS(0, address); if (!address_exact || (address && address % km_atomic_wide_align())) { napi_throw_range_error(env, NULL, "Invalid owned atomic address"); return NULL; } km_atomic_wide_free(1, (void*)(uintptr_t)address); RETURN_VOID(); }
+static napi_value i128Size(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_wide_size()); }
+static napi_value i128Align(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_wide_align()); }
+static napi_value i128Init(napi_env env, napi_callback_info info) { ARGS(2); WIDE_CELL(); VALUE128(1, value); km_atomic_wide_store(1, cell, value); RETURN_VOID(); }
+static napi_value i128Load(napi_env env, napi_callback_info info) { ARGS(2); WIDE_CELL(); ORDER(1, order, 1); (void)order; RETURN128(km_atomic_wide_load(1, cell)); }
+static napi_value i128Store(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 2); (void)order; km_atomic_wide_store(1, cell, value); RETURN_VOID(); }
+static napi_value i128Swap(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; km_atomic_128_bits_t previous = km_atomic_wide_load(1, cell), observed; while (!km_atomic_wide_compare_exchange(1, cell, previous, value, &observed)) previous = observed; RETURN128(previous); }
+static napi_value i128CompareExchange(napi_env env, napi_callback_info info) { ARGS(6); WIDE_CELL(); VALUE128(1, expected); VALUE128(2, desired); ORDER(3, success, 0); ORDER(4, failure, 3); bool weak; CHECK(napi_get_value_bool(env, args[5], &weak)); (void)success; (void)failure; (void)weak; km_atomic_128_bits_t previous; bool stored = km_atomic_wide_compare_exchange(1, cell, expected, desired, &previous); napi_value result, value, ok; CHECK(napi_create_array_with_length(env, 2, &result)); CHECK(write128(env, previous, &value)); CHECK(napi_get_boolean(env, stored, &ok)); CHECK(napi_set_element(env, result, 0, value)); CHECK(napi_set_element(env, result, 1, ok)); return result; }
+static napi_value i128FetchAdd(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 0, value)); }
+static napi_value i128FetchSub(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 1, value)); }
+static napi_value i128FetchAnd(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 2, value)); }
+static napi_value i128FetchOr(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 3, value)); }
+static napi_value i128FetchXor(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 4, value)); }
+static napi_value i128FetchNand(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 5, value)); }
+static napi_value i128FetchMax(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 6, value)); }
+static napi_value i128FetchMin(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(1, cell, 7, value)); }
+static napi_value u128Alloc(napi_env env, napi_callback_info info) { ARGS(1); VALUE128(0, value); void* cell = km_atomic_wide_alloc(0, value); if (!cell) { napi_throw_error(env, NULL, "Atomic allocation failed"); return NULL; } RETURN_BITS((uintptr_t)cell); }
+static napi_value u128Free(napi_env env, napi_callback_info info) { ARGS(1); BITS(0, address); if (!address_exact || (address && address % km_atomic_wide_align())) { napi_throw_range_error(env, NULL, "Invalid owned atomic address"); return NULL; } km_atomic_wide_free(0, (void*)(uintptr_t)address); RETURN_VOID(); }
+static napi_value u128Size(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_wide_size()); }
+static napi_value u128Align(napi_env env, napi_callback_info info) { (void)info; RETURN_BITS(km_atomic_wide_align()); }
+static napi_value u128Init(napi_env env, napi_callback_info info) { ARGS(2); WIDE_CELL(); VALUE128(1, value); km_atomic_wide_store(0, cell, value); RETURN_VOID(); }
+static napi_value u128Load(napi_env env, napi_callback_info info) { ARGS(2); WIDE_CELL(); ORDER(1, order, 1); (void)order; RETURN128(km_atomic_wide_load(0, cell)); }
+static napi_value u128Store(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 2); (void)order; km_atomic_wide_store(0, cell, value); RETURN_VOID(); }
+static napi_value u128Swap(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; km_atomic_128_bits_t previous = km_atomic_wide_load(0, cell), observed; while (!km_atomic_wide_compare_exchange(0, cell, previous, value, &observed)) previous = observed; RETURN128(previous); }
+static napi_value u128CompareExchange(napi_env env, napi_callback_info info) { ARGS(6); WIDE_CELL(); VALUE128(1, expected); VALUE128(2, desired); ORDER(3, success, 0); ORDER(4, failure, 3); bool weak; CHECK(napi_get_value_bool(env, args[5], &weak)); (void)success; (void)failure; (void)weak; km_atomic_128_bits_t previous; bool stored = km_atomic_wide_compare_exchange(0, cell, expected, desired, &previous); napi_value result, value, ok; CHECK(napi_create_array_with_length(env, 2, &result)); CHECK(write128(env, previous, &value)); CHECK(napi_get_boolean(env, stored, &ok)); CHECK(napi_set_element(env, result, 0, value)); CHECK(napi_set_element(env, result, 1, ok)); return result; }
+static napi_value u128FetchAdd(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 0, value)); }
+static napi_value u128FetchSub(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 1, value)); }
+static napi_value u128FetchAnd(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 2, value)); }
+static napi_value u128FetchOr(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 3, value)); }
+static napi_value u128FetchXor(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 4, value)); }
+static napi_value u128FetchNand(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 5, value)); }
+static napi_value u128FetchMax(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 6, value)); }
+static napi_value u128FetchMin(napi_env env, napi_callback_info info) { ARGS(3); WIDE_CELL(); VALUE128(1, value); ORDER(2, order, 0); (void)order; RETURN128(km_atomic_wide_fetch(0, cell, 7, value)); }
 
 #define EXPORT(name) { #name, NULL, name, NULL, NULL, NULL, napi_default, NULL }
 #define EXPORT_CORE(suffix) EXPORT(suffix##Alloc), EXPORT(suffix##Free), EXPORT(suffix##Size), EXPORT(suffix##Align), EXPORT(suffix##Init), EXPORT(suffix##Load), EXPORT(suffix##Store), EXPORT(suffix##Swap), EXPORT(suffix##CompareExchange)
@@ -132,13 +148,11 @@ static napi_value initialize(napi_env env, napi_value exports) {
         EXPORT_INTEGER(i8), EXPORT_INTEGER(u8), EXPORT_INTEGER(i16), EXPORT_INTEGER(u16),
         EXPORT_INTEGER(i32), EXPORT_INTEGER(u32), EXPORT_INTEGER(i64), EXPORT_INTEGER(u64),
         EXPORT_INTEGER(isize), EXPORT_INTEGER(usize), EXPORT_CORE(bool),
-#if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
         EXPORT_INTEGER(i128), EXPORT_INTEGER(u128),
-#endif
         EXPORT_FETCH(bool, And), EXPORT_FETCH(bool, Or), EXPORT_FETCH(bool, Xor), EXPORT_FETCH(bool, Nand),
         EXPORT_CORE(ptr), EXPORT_FETCH(ptr, ByteAdd), EXPORT_FETCH(ptr, ByteSub), EXPORT_FETCH(ptr, PtrAdd), EXPORT_FETCH(ptr, PtrSub),
         EXPORT_FETCH(ptr, And), EXPORT_FETCH(ptr, Or), EXPORT_FETCH(ptr, Xor),
-        EXPORT(raw16Alloc), EXPORT(raw16Free), EXPORT(threadFence), EXPORT(signalFence), EXPORT(spinLoop)
+        EXPORT(native128LockFree), EXPORT(raw16Alloc), EXPORT(raw16Free), EXPORT(threadFence), EXPORT(signalFence), EXPORT(spinLoop)
     };
     CHECK(napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties));
     return exports;

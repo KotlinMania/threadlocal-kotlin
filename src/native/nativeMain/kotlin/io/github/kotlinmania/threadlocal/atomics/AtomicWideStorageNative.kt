@@ -14,12 +14,10 @@ private fun Atomic128Bits.cBits(): CValue<km_atomic_128_bits_t> =
     }
 private fun CValue<km_atomic_128_bits_t>.bits(): Atomic128Bits = useContents { Atomic128Bits(low, high) }
 internal actual fun atomicWideStorage(signed: Boolean, initial: Atomic128Bits): AtomicWideStorage {
-    if (km_atomic_has_128() == 0) return ManagedAtomicWideStorage(signed, initial)
     val pointer = checkNotNull(km_atomic_wide_alloc(if (signed) 1 else 0, initial.cBits())) { "Atomic allocation failed" }
     return NativeAtomicWideStorage(signed, pointer.rawValue.toLong(), true)
 }
 internal actual fun atomicWideView(signed: Boolean, address: Long): AtomicWideStorage {
-    check(km_atomic_has_128() != 0) { "This target has no native 128-bit CAS" }
     require(address != 0L && address.toULong() % 16uL == 0uL)
     return NativeAtomicWideStorage(signed, address, false)
 }

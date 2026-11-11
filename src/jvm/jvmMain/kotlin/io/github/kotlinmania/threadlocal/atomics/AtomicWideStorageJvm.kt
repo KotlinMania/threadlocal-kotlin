@@ -27,13 +27,11 @@ internal object AtomicWideJni {
 }
 
 internal actual fun atomicWideStorage(signed: Boolean, initial: Atomic128Bits): AtomicWideStorage {
-    if (!AtomicWideJni.supported()) return ManagedAtomicWideStorage(signed, initial)
     val address = AtomicWideJni.alloc(signed, initial.low.toLong(), initial.high.toLong())
     check(address != 0L) { "Atomic allocation failed" }
     return JniAtomicWideStorage(signed, address, true)
 }
 internal actual fun atomicWideView(signed: Boolean, address: Long): AtomicWideStorage {
-    check(AtomicWideJni.supported()) { "This target has no native 128-bit CAS" }
     require(address != 0L && address.toULong() % 16uL == 0uL)
     return JniAtomicWideStorage(signed, address, false)
 }

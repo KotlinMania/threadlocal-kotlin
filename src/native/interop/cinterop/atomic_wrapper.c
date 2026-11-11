@@ -440,6 +440,23 @@ uint64_t km_thread_id_get(void) {
 
 #endif
 
+#if !defined(__SIZEOF_INT128__) || !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
+/* A real aligned C cell when CAS16 is unavailable. The separate capability
+ * query below still reports that these operations are not native lock-free. */
+typedef struct { _Alignas(16) uint64_t low; uint64_t high; } km_portable_wide_cell;
+_Static_assert(sizeof(km_portable_wide_cell) == 16, "wide payload size");
+_Static_assert(_Alignof(km_portable_wide_cell) == 16, "wide payload alignment");
+static atomic_flag km_portable_wide_lock = ATOMIC_FLAG_INIT;
+static void km_wide_acquire(void) {
+    while (atomic_flag_test_and_set_explicit(&km_portable_wide_lock, memory_order_seq_cst)) {}
+}
+static void km_wide_release(void) { atomic_flag_clear_explicit(&km_portable_wide_lock, memory_order_seq_cst); }
+static km_atomic_128_bits_t km_wide_read(const km_portable_wide_cell* cell) {
+    km_atomic_128_bits_t bits = { cell->low, cell->high }; return bits;
+}
+static void km_wide_write(km_portable_wide_cell* cell, km_atomic_128_bits_t bits) { cell->low = bits.low; cell->high = bits.high; }
+#endif
+
 int km_atomic_has_128(void) {
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
     return 1;
@@ -447,20 +464,29 @@ int km_atomic_has_128(void) {
     return 0;
 #endif
 }
-void* km_atomic_wide_alloc(int is_signed, km_atomic_128_bits_t value) {
+void* km_atomic_wide_alloc_array(int is_signed, size_t count, km_atomic_128_bits_t value) {
+    size_t stride = km_atomic_wide_size();
+    if (count > SIZE_MAX / stride) return NULL;
+    void* storage = km_atomic_allocate_storage(count * stride, km_atomic_wide_align());
+    if (!storage) return NULL;
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
-    if (is_signed) return km_atomic_i128_alloc_bits(value);
-    return km_atomic_u128_alloc_bits(value);
+    for (size_t i = 0; i < count; ++i) {
+        if (is_signed) km_atomic_i128_init_bits(&((km_atomic_i128_t*)storage)[i], value);
+        else km_atomic_u128_init_bits(&((km_atomic_u128_t*)storage)[i], value);
+    }
 #else
-    (void)is_signed; (void)value; return NULL;
+    (void)is_signed;
+    for (size_t i = 0; i < count; ++i) km_wide_write(&((km_portable_wide_cell*)storage)[i], value);
 #endif
+    return storage;
 }
+void* km_atomic_wide_alloc(int is_signed, km_atomic_128_bits_t value) { return km_atomic_wide_alloc_array(is_signed, 1, value); }
 void km_atomic_wide_free(int is_signed, void* cell) {
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
     if (is_signed) km_atomic_i128_free((km_atomic_i128_t*)cell);
     else km_atomic_u128_free((km_atomic_u128_t*)cell);
 #else
-    (void)is_signed; if (cell) abort();
+    (void)is_signed; km_atomic_release_storage(cell);
 #endif
 }
 km_atomic_128_bits_t km_atomic_wide_load(int is_signed, void* cell) {
@@ -468,7 +494,11 @@ km_atomic_128_bits_t km_atomic_wide_load(int is_signed, void* cell) {
     if (is_signed) return km_atomic_i128_load_bits((km_atomic_i128_t*)cell, memory_order_seq_cst);
     return km_atomic_u128_load_bits((km_atomic_u128_t*)cell, memory_order_seq_cst);
 #else
-    (void)is_signed; (void)cell; abort();
+    (void)is_signed;
+    km_wide_acquire();
+    km_atomic_128_bits_t value = km_wide_read(cell);
+    km_wide_release();
+    return value;
 #endif
 }
 void km_atomic_wide_store(int is_signed, void* cell, km_atomic_128_bits_t value) {
@@ -476,7 +506,7 @@ void km_atomic_wide_store(int is_signed, void* cell, km_atomic_128_bits_t value)
     if (is_signed) km_atomic_i128_store_bits((km_atomic_i128_t*)cell, value, memory_order_seq_cst);
     else km_atomic_u128_store_bits((km_atomic_u128_t*)cell, value, memory_order_seq_cst);
 #else
-    (void)is_signed; (void)cell; (void)value; abort();
+    (void)is_signed; km_wide_acquire(); km_wide_write(cell, value); km_wide_release();
 #endif
 }
 bool km_atomic_wide_compare_exchange(int is_signed, void* cell, km_atomic_128_bits_t expected, km_atomic_128_bits_t desired, km_atomic_128_bits_t* previous) {
@@ -484,7 +514,13 @@ bool km_atomic_wide_compare_exchange(int is_signed, void* cell, km_atomic_128_bi
     if (is_signed) return km_atomic_i128_compare_exchange_bits((km_atomic_i128_t*)cell, expected, desired, memory_order_seq_cst, memory_order_seq_cst, previous);
     return km_atomic_u128_compare_exchange_bits((km_atomic_u128_t*)cell, expected, desired, memory_order_seq_cst, memory_order_seq_cst, previous);
 #else
-    (void)is_signed; (void)cell; (void)expected; (void)desired; (void)previous; abort();
+    (void)is_signed;
+    km_wide_acquire();
+    *previous = km_wide_read(cell);
+    bool stored = previous->low == expected.low && previous->high == expected.high;
+    if (stored) km_wide_write(cell, desired);
+    km_wide_release();
+    return stored;
 #endif
 }
 km_atomic_128_bits_t km_atomic_wide_fetch(int is_signed, void* cell, int operation, km_atomic_128_bits_t operand) {
@@ -503,7 +539,27 @@ km_atomic_128_bits_t km_atomic_wide_fetch(int is_signed, void* cell, int operati
     }
 #undef KM_WIDE_FETCH_CASE
 #else
-    (void)is_signed; (void)cell; (void)operation; (void)operand; abort();
+    km_wide_acquire();
+    km_atomic_128_bits_t old = km_wide_read(cell), next = operand;
+    switch (operation) {
+        case 0: next.low = old.low + operand.low; next.high = old.high + operand.high + (next.low < old.low); break;
+        case 1: next.low = old.low - operand.low; next.high = old.high - operand.high - (old.low < operand.low); break;
+        case 2: next.low = old.low & operand.low; next.high = old.high & operand.high; break;
+        case 3: next.low = old.low | operand.low; next.high = old.high | operand.high; break;
+        case 4: next.low = old.low ^ operand.low; next.high = old.high ^ operand.high; break;
+        case 5: next.low = ~(old.low & operand.low); next.high = ~(old.high & operand.high); break;
+        case 6: case 7: {
+            int compare = old.high == operand.high ? (old.low > operand.low) - (old.low < operand.low) :
+                is_signed ? ((int64_t)old.high > (int64_t)operand.high) - ((int64_t)old.high < (int64_t)operand.high) :
+                (old.high > operand.high) - (old.high < operand.high);
+            if (!(operation == 6 ? compare < 0 : compare > 0)) next = old;
+            break;
+        }
+        default: abort();
+    }
+    km_wide_write(cell, next);
+    km_wide_release();
+    return old;
 #endif
 }
 
@@ -511,14 +567,14 @@ size_t km_atomic_wide_size(void) {
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
     return km_atomic_u128_size();
 #else
-    return 0;
+    return sizeof(km_portable_wide_cell);
 #endif
 }
 size_t km_atomic_wide_align(void) {
 #if defined(__SIZEOF_INT128__) && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_16)
     return km_atomic_u128_align();
 #else
-    return 0;
+    return _Alignof(km_portable_wide_cell);
 #endif
 }
 

@@ -185,8 +185,11 @@ km_atomic_ptr_value_t km_atomic_ptr_fetch_xor(volatile km_atomic_ptr_t* cell, ui
 /* Returns UINT64_MAX if allocating or registering the thread guard fails. */
 uint64_t km_thread_id_get(void);
 
+/* Native lock-free CAS16 capability. The wide ABI below is always available,
+ * using an explicitly lock-backed, real aligned cell when this returns 0. */
 int km_atomic_has_128(void);
 void* km_atomic_wide_alloc(int is_signed, km_atomic_128_bits_t value);
+void* km_atomic_wide_alloc_array(int is_signed, size_t count, km_atomic_128_bits_t value);
 void km_atomic_wide_free(int is_signed, void* cell);
 km_atomic_128_bits_t km_atomic_wide_load(int is_signed, void* cell);
 void km_atomic_wide_store(int is_signed, void* cell, km_atomic_128_bits_t value);

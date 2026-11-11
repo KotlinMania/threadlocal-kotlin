@@ -24,7 +24,7 @@ public class AtomicI8 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<Byte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i8)
+    public fun asPtr(): CPointer<Byte> = CPointer(cell.address, AtomicLayouts.i8)
 
     public fun getMut(): AtomicMutableI8 = AtomicMutableI8({ load() }, { store(it) }, cell)
 
@@ -435,7 +435,7 @@ public class AtomicU8 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<UByte> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u8)
+    public fun asPtr(): CPointer<UByte> = CPointer(cell.address, AtomicLayouts.u8)
 
     public fun getMut(): AtomicMutableU8 = AtomicMutableU8({ load() }, { store(it) }, cell)
 
@@ -846,7 +846,7 @@ public class AtomicI16 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<Short> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i16)
+    public fun asPtr(): CPointer<Short> = CPointer(cell.address, AtomicLayouts.i16)
 
     public fun getMut(): AtomicMutableI16 = AtomicMutableI16({ load() }, { store(it) }, cell)
 
@@ -1257,7 +1257,7 @@ public class AtomicU16 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<UShort> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u16)
+    public fun asPtr(): CPointer<UShort> = CPointer(cell.address, AtomicLayouts.u16)
 
     public fun getMut(): AtomicMutableU16 = AtomicMutableU16({ load() }, { store(it) }, cell)
 
@@ -1668,7 +1668,7 @@ public class AtomicI32 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<Int> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i32)
+    public fun asPtr(): CPointer<Int> = CPointer(cell.address, AtomicLayouts.i32)
 
     public fun getMut(): AtomicMutableI32 = AtomicMutableI32({ load() }, { store(it) }, cell)
 
@@ -2079,7 +2079,7 @@ public class AtomicU32 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<UInt> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u32)
+    public fun asPtr(): CPointer<UInt> = CPointer(cell.address, AtomicLayouts.u32)
 
     public fun getMut(): AtomicMutableU32 = AtomicMutableU32({ load() }, { store(it) }, cell)
 
@@ -2490,7 +2490,7 @@ public class AtomicI64 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.i64)
+    public fun asPtr(): CPointer<Long> = CPointer(cell.address, AtomicLayouts.i64)
 
     public fun getMut(): AtomicMutableI64 = AtomicMutableI64({ load() }, { store(it) }, cell)
 
@@ -2901,7 +2901,7 @@ public class AtomicU64 internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.u64)
+    public fun asPtr(): CPointer<ULong> = CPointer(cell.address, AtomicLayouts.u64)
 
     public fun getMut(): AtomicMutableU64 = AtomicMutableU64({ load() }, { store(it) }, cell)
 
@@ -3312,7 +3312,7 @@ public class AtomicIsize internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<Long> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.isize)
+    public fun asPtr(): CPointer<Long> = CPointer(cell.address, AtomicLayouts.isize)
 
     public fun getMut(): AtomicMutableIsize = AtomicMutableIsize({ load() }, { store(it) }, cell)
 
@@ -3723,7 +3723,7 @@ public class AtomicUsize internal constructor(
         cell.close()
     }
 
-    public fun asPtr(): CPointer<ULong> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.usize)
+    public fun asPtr(): CPointer<ULong> = CPointer(cell.address, AtomicLayouts.usize)
 
     public fun getMut(): AtomicMutableUsize = AtomicMutableUsize({ load() }, { store(it) }, cell)
 

@@ -7,9 +7,11 @@ reuses freed blocks and coalesces neighboring free blocks. It does not borrow
 or escape Kotlin's scoped-memory allocator.
 
 Scalar operations and fences compile to actual WebAssembly atomic instructions.
-WebAssembly has no 128-bit CAS instruction. The separately named wide ABI uses
+WebAssembly has no 128-bit CAS instruction. The canonical wide ABI uses
 a shared C11 lock to provide atomic 128-bit operations over the same real memory;
-it does not claim native lock-freedom. Ordinary aligned values have a separate
+it does not claim native lock-freedom. The same ABI supplies this fallback
+on Native, JVM and Node when CAS16 is unavailable, while its separate native
+capability query remains false. Ordinary aligned values have a separate
 allocator and do not depend on 128-bit atomic support.
 
 Browser origins need COOP `same-origin` and COEP `require-corp` to use shared

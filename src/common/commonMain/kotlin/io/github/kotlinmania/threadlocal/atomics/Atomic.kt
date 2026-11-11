@@ -54,8 +54,8 @@ public class Atomic<T> private constructor(
     }
 
     public fun asPtr(): CPointer<T> {
-        if (layout != null) return CPointer(checkNotNull(checkNotNull(storage).address) { "This backend has no address-bearing atomic storage" }, layout)
-        return CPointer(checkNotNull(checkNotNull(wideStorage).address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = wideLayout)
+        if (layout != null) return CPointer(checkNotNull(storage).address, layout)
+        return CPointer(checkNotNull(wideStorage).address, wideLayout = wideLayout)
     }
 
     public override fun close() {

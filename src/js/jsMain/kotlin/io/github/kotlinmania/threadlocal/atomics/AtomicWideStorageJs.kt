@@ -9,7 +9,6 @@ private fun wideBits(value: dynamic): Atomic128Bits = Atomic128Bits(wideLow(valu
 private fun Atomic128Bits.bigint(): dynamic = wideBigint(low.toString(), high.toString())
 
 internal actual fun atomicWideStorage(signed: Boolean, initial: Atomic128Bits): AtomicWideStorage {
-    if (nativeAtomicAddon == null || nativeAtomicAddon.u128Alloc == null) return ManagedAtomicWideStorage(signed, initial)
     val suffix = if (signed) "i128" else "u128"
     return NapiAtomicWideStorage(suffix, nativeAtomicAddon[suffix + "Alloc"](initial.bigint()), true)
 }

@@ -22,7 +22,7 @@ public class AtomicBool internal constructor(
     public override fun close() {
         cell.close()
     }
-    public fun asPtr(): CPointer<Boolean> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing atomic storage" }, AtomicLayouts.bool)
+    public fun asPtr(): CPointer<Boolean> = CPointer(cell.address, AtomicLayouts.bool)
     public fun getMut(): AtomicMutableBool = AtomicMutableBool({ load() }, { store(it) }, cell)
 
     /**

@@ -17,8 +17,8 @@ import org.rustlang.runtime.RustReference
  * This used to add a fast path for a single thread, however that has been
  * obsoleted by performance improvements to [ThreadLocal] itself.
  */
-public class CachedThreadLocal<T>(
-    public var inner: ThreadLocal<T>,
+public class CachedThreadLocal<T> private constructor(
+    private val inner: ThreadLocal<T>,
 ) : Iterable<RustMutReference<T>>,
     RustDrop {
     override fun rustDrop() = inner.rustDrop()
@@ -89,8 +89,8 @@ public class CachedThreadLocal<T>(
 /**
  * Mutable iterator over the contents of a `CachedThreadLocal`.
  */
-public class CachedIterMut<T>(
-    public val inner: IterMut<T>,
+public class CachedIterMut<T> internal constructor(
+    private val inner: IterMut<T>,
 ) : Iterator<RustMutReference<T>> {
     public operator fun iterator(): Iterator<RustMutReference<T>> = this
     override fun hasNext(): Boolean = inner.hasNext()
@@ -103,8 +103,8 @@ public class CachedIterMut<T>(
 }
 
 /** An iterator that moves out of a cached thread local. */
-public class CachedIntoIter<T>(
-    public val inner: IntoIter<T>,
+public class CachedIntoIter<T> internal constructor(
+    private val inner: IntoIter<T>,
 ) : Iterator<T>,
     RustDrop {
     override fun rustDrop() = inner.rustDrop()

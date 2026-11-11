@@ -15,7 +15,7 @@ private fun wideFree(kind: String, address: String): Unit = js("{ globalThis.__k
 private fun List<String>.bits(): Atomic128Bits = Atomic128Bits(this[0].toULong(), this[1].toULong())
 
 internal actual fun atomicWideStorage(signed: Boolean, initial: Atomic128Bits): AtomicWideStorage {
-    if (!nativeAvailable() || !wideAvailable()) return ManagedAtomicWideStorage(signed, initial)
+    nativeAvailable()
     val suffix = if (signed) "i128" else "u128"
     val address = wideAllocate(suffix, initial.low.toString(), initial.high.toString())
     return WasmNapiAtomicWideStorage(suffix, address, true)

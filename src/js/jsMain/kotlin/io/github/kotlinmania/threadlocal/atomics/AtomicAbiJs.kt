@@ -146,7 +146,7 @@ internal actual fun atomicAlignmentPairs(): List<Pair<Long, Long>> =
                     .unsafeCast<String>()
                     .toLong(),
         )
-        if (nativeAtomicAddon.u128Align != null) {
+        if (nativeAtomicAddon.native128LockFree().unsafeCast<Boolean>()) {
             add(
                 nativeAtomicAddon
                     .u128Align()

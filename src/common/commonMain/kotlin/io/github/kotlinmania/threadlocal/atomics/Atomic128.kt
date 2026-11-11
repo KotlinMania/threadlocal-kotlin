@@ -30,7 +30,7 @@ public object AtomicWideLayouts {
 }
 
 internal interface AtomicWideStorage : AutoCloseable {
-    val address: Long?
+    val address: Long
     fun load(): Atomic128Bits
     fun store(value: Atomic128Bits)
     fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits>
@@ -39,53 +39,6 @@ internal interface AtomicWideStorage : AutoCloseable {
 
 internal expect fun atomicWideStorage(signed: Boolean, initial: Atomic128Bits): AtomicWideStorage
 internal expect fun atomicWideView(signed: Boolean, address: Long): AtomicWideStorage
-
-internal fun wideTransform(old: Atomic128Bits, value: Atomic128Bits, operation: Int, signed: Boolean): Atomic128Bits =
-    when (operation) {
-        0 -> {
-            val low = old.low + value.low
-            Atomic128Bits(low, old.high + value.high + if (low < old.low) 1uL else 0uL)
-        }
-        1 -> Atomic128Bits(old.low - value.low, old.high - value.high - if (old.low < value.low) 1uL else 0uL)
-        2 -> Atomic128Bits(old.low and value.low, old.high and value.high)
-        3 -> Atomic128Bits(old.low or value.low, old.high or value.high)
-        4 -> Atomic128Bits(old.low xor value.low, old.high xor value.high)
-        5 -> Atomic128Bits((old.low and value.low).inv(), (old.high and value.high).inv())
-        6, 7 -> {
-            val highCompare = if (signed) old.high.toLong().compareTo(value.high.toLong()) else old.high.compareTo(value.high)
-            val compare = if (highCompare == 0) old.low.compareTo(value.low) else highCompare
-            if ((operation == 6 && compare < 0) || (operation == 7 && compare > 0)) value else old
-        }
-        else -> error("Unknown atomic operation")
-    }
-
-internal class ManagedAtomicWideStorage(
-    private val signed: Boolean,
-    initial: Atomic128Bits,
-) : AtomicWideStorage {
-    private val value = kotlin.concurrent.atomics.AtomicReference(initial)
-    override val address: Long? get() = null
-    override fun close() = Unit
-    override fun load(): Atomic128Bits = value.load()
-    override fun store(value: Atomic128Bits) {
-        this.value.store(value)
-    }
-    override fun compare(expected: Atomic128Bits, desired: Atomic128Bits): Result<Atomic128Bits, Atomic128Bits> {
-        while (true) {
-            val previous = value.load()
-            if (previous != expected) return atomicResult(previous, false)
-            if (value.compareAndSet(previous, desired)) return atomicResult(previous, true)
-        }
-    }
-    override fun fetch(operation: Int, value: Atomic128Bits): Atomic128Bits {
-        var previous = load()
-        while (true) {
-            val result = compare(previous, wideTransform(previous, value, operation, signed))
-            if (result.isOk()) return result.unwrapOrElse { it }
-            previous = result.unwrapOrElse { it }
-        }
-    }
-}
 
 public class AtomicWideMutableValue internal constructor(
     internal val cell: AtomicWideStorage,
@@ -130,7 +83,7 @@ public class AtomicI128 internal constructor(
         return value
     }
     public fun getMut(): AtomicWideMutableValue = AtomicWideMutableValue(cell)
-    public fun asPtr(): CPointer<Atomic128Bits> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = AtomicWideLayouts.i128)
+    public fun asPtr(): CPointer<Atomic128Bits> = CPointer(cell.address, wideLayout = AtomicWideLayouts.i128)
     public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
@@ -191,6 +144,8 @@ public class AtomicI128 internal constructor(
             val low = 0uL - it.low
             Atomic128Bits(low, it.high.inv() + if (low == 0uL) 1uL else 0uL)
         }
+    override fun toString(): String = formatAtomic128(load(Ordering.Relaxed), true)
+
     public companion object {
         public fun new(value: Atomic128Bits): AtomicI128 = AtomicI128(value)
         public fun fromPtr(pointer: CPointer<Atomic128Bits>): AtomicI128 = AtomicI128(atomicWideView(true, pointer.address))
@@ -229,7 +184,7 @@ public class AtomicU128 internal constructor(
         return value
     }
     public fun getMut(): AtomicWideMutableValue = AtomicWideMutableValue(cell)
-    public fun asPtr(): CPointer<Atomic128Bits> = CPointer(checkNotNull(cell.address) { "This backend has no address-bearing 128-bit atomic storage" }, wideLayout = AtomicWideLayouts.u128)
+    public fun asPtr(): CPointer<Atomic128Bits> = CPointer(cell.address, wideLayout = AtomicWideLayouts.u128)
     public fun compareExchange(current: Atomic128Bits, new: Atomic128Bits, success: Ordering, failure: Ordering): Result<Atomic128Bits, Atomic128Bits> {
         checkAtomicFailureOrdering(failure)
         strongestFailureOrdering(success)
@@ -290,6 +245,8 @@ public class AtomicU128 internal constructor(
             val low = 0uL - it.low
             Atomic128Bits(low, it.high.inv() + if (low == 0uL) 1uL else 0uL)
         }
+    override fun toString(): String = formatAtomic128(load(Ordering.Relaxed), false)
+
     public companion object {
         public fun new(value: Atomic128Bits): AtomicU128 = AtomicU128(value)
         public fun fromPtr(pointer: CPointer<Atomic128Bits>): AtomicU128 = AtomicU128(atomicWideView(false, pointer.address))
@@ -298,4 +255,25 @@ public class AtomicU128 internal constructor(
         public fun getMutSlice(values: List<AtomicU128>): List<AtomicWideMutableValue> = values.map { it.getMut() }
         public fun fromMutSlice(values: List<AtomicWideMutableValue>): List<AtomicU128> = values.map { fromMut(it) }
     }
+}
+
+// The wire carrier is two words; Rust's atomic Debug still formats its integer value.
+private fun formatAtomic128(bits: Atomic128Bits, signed: Boolean): String {
+    val negative = signed && bits.high.toLong() < 0L
+    val low = if (negative) 0uL - bits.low else bits.low
+    val high = if (negative) bits.high.inv() + if (low == 0uL) 1uL else 0uL else bits.high
+    if (low == 0uL && high == 0uL) return "0"
+    val words = longArrayOf((high shr 32).toLong(), (high and 0xffffffffuL).toLong(), (low shr 32).toLong(), (low and 0xffffffffuL).toLong())
+    val digits = StringBuilder()
+    while (words.any { it != 0L }) {
+        var remainder = 0L
+        for (index in words.indices) {
+            val dividend = (remainder shl 32) or words[index]
+            words[index] = dividend / 10L
+            remainder = dividend % 10L
+        }
+        digits.append(('0'.code + remainder.toInt()).toChar())
+    }
+    if (negative) digits.append('-')
+    return digits.reverse().toString()
 }
