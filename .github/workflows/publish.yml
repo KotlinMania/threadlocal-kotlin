@@ -17,8 +17,147 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Resolve FFI and target publish plan
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      android_enabled: ${{ steps.detect.outputs.android_enabled }}
+      ffi_jvm: ${{ steps.detect.outputs.ffi_jvm }}
+      ffi_napi: ${{ steps.detect.outputs.ffi_napi }}
+      ffi_native: ${{ steps.detect.outputs.ffi_native }}
+      linux_arm64_native: ${{ steps.detect.outputs.linux_arm64_native }}
+      needs_ffi_matrix: ${{ steps.detect.outputs.needs_ffi_matrix }}
+      ffi_matrix: ${{ steps.detect.outputs.ffi_matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Read gradle.properties FFI and target matrix
+        id: detect
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+
+          props = {}
+          with open("gradle.properties", encoding="utf-8") as f:
+              for raw in f:
+                  line = raw.strip()
+                  if not line or line.startswith("#") or "=" not in line:
+                      continue
+                  k, v = line.split("=", 1)
+                  props[k.strip()] = v.strip()
+
+          def flag(key, default=False):
+              val = props.get(key)
+              if val is None or val == "":
+                  return default
+              return val.lower() == "true"
+
+          def target_enabled(name):
+              return flag(f"project.target.{name}", True)
+
+          android_enabled = target_enabled("android")
+          ffi_native = flag("project.ffi.native", False)
+          ffi_jvm = flag("project.ffi.jvm", False) and target_enabled("jvm")
+          ffi_napi = flag("project.ffi.napi", False) and target_enabled("js")
+
+          slug_meta = {
+              "macos-aarch64": {"runner": "macos-latest", "platform": "macos-aarch64", "native_target": "macosArm64"},
+              "linux-x86_64": {"runner": "ubuntu-26.04", "platform": "linux-x86_64", "native_target": "linuxX64"},
+              "linux-aarch64": {"runner": "ubuntu-26.04-arm", "platform": "linux-aarch64", "native_target": "linuxArm64"},
+              "windows-x86_64": {"runner": "windows-latest", "platform": "windows-x86_64", "native_target": "mingwX64"},
+          }
+
+          explicit_hosts = [h.strip() for h in props.get("project.ffi.jvm.hosts", "").split(",") if h.strip()]
+          native_targets = [t.strip() for t in props.get("project.ffi.native.targets", "").split(",") if t.strip()]
+          if explicit_hosts:
+              slugs = explicit_hosts
+          else:
+              slugs = []
+              if target_enabled("macosArm64"):
+                  slugs.append("macos-aarch64")
+              if target_enabled("linuxX64"):
+                  slugs.append("linux-x86_64")
+              if target_enabled("linuxArm64"):
+                  slugs.append("linux-aarch64")
+              if target_enabled("mingwX64"):
+                  slugs.append("windows-x86_64")
+              if ffi_native and not ffi_jvm and not ffi_napi and native_targets:
+                  slugs = [s for s in slugs if slug_meta[s]["native_target"] in native_targets]
+
+          matrix = [slug_meta[s] for s in slugs if s in slug_meta]
+          linux_arm64_native = (
+              ffi_native
+              and target_enabled("linuxArm64")
+              and (not native_targets or "linuxArm64" in native_targets)
+              and ("linux-x86_64" in slugs)
+              and ("linux-aarch64" in slugs)
+          )
+          needs_ffi = (ffi_jvm or ffi_napi or ffi_native) and len(matrix) > 0
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"android_enabled={'true' if android_enabled else 'false'}\n")
+              out.write(f"ffi_jvm={'true' if ffi_jvm else 'false'}\n")
+              out.write(f"ffi_napi={'true' if ffi_napi else 'false'}\n")
+              out.write(f"ffi_native={'true' if ffi_native else 'false'}\n")
+              out.write(f"linux_arm64_native={'true' if linux_arm64_native else 'false'}\n")
+              out.write(f"needs_ffi_matrix={'true' if needs_ffi else 'false'}\n")
+              out.write(f"ffi_matrix={json.dumps(matrix)}\n")
+          PY
+
+  ffi:
+    needs: [plan]
+    if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.needs_ffi_matrix == 'true' }}
+    uses: ./.github/workflows/ffi-payloads.yml
+    with:
+      matrix_json: ${{ needs.plan.outputs.ffi_matrix }}
+      ffi_jvm: ${{ needs.plan.outputs.ffi_jvm == 'true' }}
+      ffi_napi: ${{ needs.plan.outputs.ffi_napi == 'true' }}
+      ffi_native: ${{ needs.plan.outputs.ffi_native == 'true' }}
+      linux_arm64_native: ${{ needs.plan.outputs.linux_arm64_native == 'true' }}
+      run_tests: true
+    permissions:
+      contents: read
+
+  android-device-test:
+    name: Verify Android Emulator Device Tests
+    needs: [plan]
+    if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.android_enabled == 'true' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Run Android emulator device tests (KVM)
+        shell: bash
+        run: |
+          if [ -f buildSrc/src/main/java/io/github/kotlinmania/build/FeaturePartitionPlugin.java ]; then
+            ./gradlew setupAndroidSdk verifyAndroidDeviceTestResults validateAndroidNativeX64Runtime testAndroidNativeX64FeaturePartitions --no-configuration-cache
+          else
+            ./gradlew setupAndroidSdk verifyAndroidDeviceTestResults validateAndroidNativeX64Runtime --no-configuration-cache
+          fi
+      - name: Upload verified Android device test results
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-device-test-results
+          path: build/outputs/androidTest-results/connected/
+          retention-days: 1
+          if-no-files-found: error
+
   publish:
     name: Publish to Maven Central
+    needs: [plan, android-device-test, ffi]
+    if: ${{ always() && needs.plan.result == 'success' && (needs.android-device-test.result == 'success' || needs.android-device-test.result == 'skipped') && (needs.ffi.result == 'success' || needs.ffi.result == 'skipped') }}
     runs-on: macos-latest
 
     permissions:
@@ -29,16 +168,16 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6.1.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'zulu'
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6.4.0
+        uses: gradle/actions/setup-gradle@v6.4.1
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           check-latest: true
@@ -59,11 +198,44 @@ jobs:
         # Keep workflow_dispatch safe (no publishing), and keep runtime low by focusing on JVM/Android output.
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
-        run: ./gradlew setupAndroidSdk androidPublicationBundle --no-configuration-cache
+        run: |
+          if [ "${{ needs.plan.outputs.android_enabled }}" = "true" ]; then
+            ./gradlew setupAndroidSdk androidPublicationBundle --no-configuration-cache
+          else
+            ./gradlew assemble --no-configuration-cache
+          fi
+
+      - name: Download verified Android device test results
+        if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.android_enabled == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: android-device-test-results
+          path: build/outputs/androidTest-results/connected
+
+      - name: Collect host JNI payloads (Debug + Release)
+        if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.ffi_jvm == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ffi-jni-*
+          merge-multiple: true
+          path: build/jni-distribution/
+
+      - name: Collect host N-API payloads (Debug + Release)
+        if: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && needs.plan.outputs.ffi_napi == 'true' }}
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ffi-napi-*
+          merge-multiple: true
+          path: build/napi-distribution/
 
       - name: Publish to Maven Central
         if: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
-        run: ./gradlew setupAndroidSdk publishToCentralPortal -PcentralPublishingType=AUTOMATIC --no-configuration-cache
+        run: |
+          if [ "${{ needs.plan.outputs.android_enabled }}" = "true" ]; then
+            ./gradlew setupAndroidSdk publishToCentralPortal -PcentralPublishingType=AUTOMATIC --no-configuration-cache
+          else
+            ./gradlew publishToCentralPortal -PcentralPublishingType=AUTOMATIC --no-configuration-cache
+          fi
         env:
           ORG_GRADLE_PROJECT_kotlin_js_yarn_download: "false"
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
